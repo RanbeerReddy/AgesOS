@@ -5,6 +5,7 @@ import logging
 
 from aegisos.config import get_settings
 from aegisos.shared.presentation import health
+from aegisos.scheduler.presentation import router as scheduler_router
 
 # Configure basic structured logging for the entrypoint
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
@@ -39,6 +40,7 @@ async def global_exception_handler(request: Request, exc: Exception) -> JSONResp
 
 # Mount Routers
 app.include_router(health.router)
+app.include_router(scheduler_router.router, prefix="/api/v1")
 
 if __name__ == "__main__":
     import uvicorn
