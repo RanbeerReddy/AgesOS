@@ -1,10 +1,14 @@
-from fastapi import FastAPI, Depends, HTTPException
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import text
-from typing import Dict
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+import logging
 
 from aegisos.config import get_settings
-from aegisos.shared.infrastructure.database import get_db_session
+from aegisos.shared.presentation import health
+
+# Configure basic structured logging for the entrypoint
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+logger = logging.getLogger(__name__)
 
 settings = get_settings()
 
@@ -14,24 +18,27 @@ app = FastAPI(
     description="AegisOS Runtime Infrastructure",
 )
 
-@app.get("/health/live")
-async def health_live() -> Dict[str, str]:
-    """
-    Liveness probe to check if the application is running.
-    """
-    return {"status": "up"}
+# CORS Middleware
+if settings.cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[str(origin) for origin in settings.cors_origins],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
-@app.get("/health/ready")
-async def health_ready(db: AsyncSession = Depends(get_db_session)) -> Dict[str, str]:
-    """
-    Readiness probe to check if the application can connect to databases.
-    """
-    try:
-        # Check database connection
-        await db.execute(text("SELECT 1"))
-        return {"status": "ready", "database": "up"}
-    except Exception as e:
-        raise HTTPException(status_code=503, detail=f"Database connection failed: {e}")
+# Global Exception Handler
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    logger.error(f"Unhandled exception: {exc}", exc_info=True)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal Server Error", "message": str(exc)},
+    )
+
+# Mount Routers
+app.include_router(health.router)
 
 if __name__ == "__main__":
     import uvicorn
