@@ -8,6 +8,52 @@ Rather than implementing another AI agent framework, AegisOS provides a reusable
 
 Similarly, AI agents execute on top of the AegisOS Runtime while leveraging standardized infrastructure services.
 
+## Current Project Structure
+
+```text
+.
+├── .github/
+├── .gitignore
+├── .env
+├── .env.example
+├── ARCHITECTURE.md
+├── README.md
+├── ROADMAP.md
+├── pyproject.toml
+├── requirements.txt
+├── docker-compose.yml
+├── aegisos/
+│   ├── __init__.py
+│   ├── config.py
+│   ├── main.py
+│   ├── agents/
+│   ├── api/
+│   ├── checkpoint/
+│   ├── communication/
+│   ├── database/
+│   ├── llm/
+│   ├── memory/
+│   ├── observability/
+│   ├── planner/
+│   ├── recovery/
+│   ├── runtime/
+│   ├── security/
+│   ├── tools/
+│   └── utils/
+├── deployments/
+├── docs/
+│   ├── OVERVIEW.md
+│   ├── api/
+│   ├── architecture/
+│   ├── diagrams/
+│   ├── images/
+│   └── research/
+├── frontend/
+├── scripts/
+│   └── seed.py
+└── tests/
+```
+
 ---
 
 # High-Level Architecture
