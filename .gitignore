@@ -41,6 +41,10 @@ Thumbs.db
 # Environment variables
 .env
 .env.*
+!.env.example
+
+# SQLite databases
+*.db
 
 # Package managers
 pip-wheel-metadata/
