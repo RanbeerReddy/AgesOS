@@ -1,6 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from aegisos.agents.lifecycle import (
+    AgentNotFoundError,
+    InvalidTransitionError,
+    pause_agent,
+    resume_agent,
+    start_agent,
+    stop_agent,
+)
 from aegisos.database.database import (
     create_agent,
     create_execution,
@@ -100,3 +108,59 @@ async def get_system_runtimes() -> RuntimesResponse:
         active_count=runtime_manager.active_count(),
         active_agent_ids=runtime_manager.active_agent_ids(),
     )
+
+
+@router.post("/agents/{agent_id}/start", response_model=AgentResponse)
+async def start_agent_endpoint(
+    agent_id: int,
+    session: AsyncSession = Depends(get_session),
+) -> AgentResponse:
+    try:
+        agent = await start_agent(session, agent_id, runtime_manager)
+    except AgentNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except InvalidTransitionError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    return AgentResponse.model_validate(agent)
+
+
+@router.post("/agents/{agent_id}/pause", response_model=AgentResponse)
+async def pause_agent_endpoint(
+    agent_id: int,
+    session: AsyncSession = Depends(get_session),
+) -> AgentResponse:
+    try:
+        agent = await pause_agent(session, agent_id, runtime_manager)
+    except AgentNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except InvalidTransitionError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    return AgentResponse.model_validate(agent)
+
+
+@router.post("/agents/{agent_id}/resume", response_model=AgentResponse)
+async def resume_agent_endpoint(
+    agent_id: int,
+    session: AsyncSession = Depends(get_session),
+) -> AgentResponse:
+    try:
+        agent = await resume_agent(session, agent_id, runtime_manager)
+    except AgentNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except InvalidTransitionError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    return AgentResponse.model_validate(agent)
+
+
+@router.post("/agents/{agent_id}/stop", response_model=AgentResponse)
+async def stop_agent_endpoint(
+    agent_id: int,
+    session: AsyncSession = Depends(get_session),
+) -> AgentResponse:
+    try:
+        agent = await stop_agent(session, agent_id, runtime_manager)
+    except AgentNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except InvalidTransitionError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    return AgentResponse.model_validate(agent)
