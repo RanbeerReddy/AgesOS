@@ -1,35 +1,14 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import PostgresDsn, RedisDsn
-from typing import List, Union
+import os
 
-class Settings(BaseSettings):
-    """
-    Application configuration settings.
-    """
-    project_name: str = "AegisOS"
-    version: str = "0.1.0"
-    debug: bool = False
-    
-    # API Routing
-    api_v1_str: str = "/api/v1"
-    
-    # CORS
-    cors_origins: List[str] = ["*"]
-    
-    # Database
-    database_url: PostgresDsn
-    
-    # Redis
-    redis_url: RedisDsn
-    
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        case_sensitive=False,
-    )
+from pydantic import BaseModel
 
-def get_settings() -> Settings:
-    """
-    Dependency injection for application settings.
-    """
-    return Settings() # type: ignore
+
+class Settings(BaseModel):
+    app_name: str = os.getenv("APP_NAME", "AgesOS")
+    debug: bool = os.getenv("DEBUG", "false").lower() == "true"
+    host: str = os.getenv("HOST", "127.0.0.1")
+    port: int = int(os.getenv("PORT", "8000"))
+    database_url: str = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./agesos.db")
+
+
+settings = Settings()
