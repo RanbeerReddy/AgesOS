@@ -27,7 +27,7 @@ class TaskQueued(DomainEvent):
     """Emitted when a new task is accepted into the scheduler queue."""
 
     task_id: uuid.UUID = field(default_factory=uuid.uuid4)
-    agent_id: uuid.UUID = field(default_factory=uuid.uuid4)
+    agent_id: int = 0
     algorithm: str = ""
     priority: int = 0
 
@@ -37,7 +37,7 @@ class TaskStarted(DomainEvent):
     """Emitted when the scheduler picks a task and begins execution."""
 
     task_id: uuid.UUID = field(default_factory=uuid.uuid4)
-    agent_id: uuid.UUID = field(default_factory=uuid.uuid4)
+    agent_id: int = 0
 
 
 @dataclass(frozen=True)
@@ -45,7 +45,7 @@ class TaskCompleted(DomainEvent):
     """Emitted when a task finishes successfully."""
 
     task_id: uuid.UUID = field(default_factory=uuid.uuid4)
-    agent_id: uuid.UUID = field(default_factory=uuid.uuid4)
+    agent_id: int = 0
     duration_ms: float = 0.0
 
 
@@ -54,7 +54,7 @@ class TaskFailed(DomainEvent):
     """Emitted when a task terminates with an error."""
 
     task_id: uuid.UUID = field(default_factory=uuid.uuid4)
-    agent_id: uuid.UUID = field(default_factory=uuid.uuid4)
+    agent_id: int = 0
     error: str = ""
 
 
@@ -63,4 +63,4 @@ class TaskCancelled(DomainEvent):
     """Emitted when a task is explicitly cancelled."""
 
     task_id: uuid.UUID = field(default_factory=uuid.uuid4)
-    agent_id: uuid.UUID = field(default_factory=uuid.uuid4)
+    agent_id: int = 0

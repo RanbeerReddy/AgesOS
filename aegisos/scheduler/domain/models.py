@@ -51,7 +51,12 @@ class Task(BaseModel):
     """
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, description="Unique task identifier.")
-    agent_id: uuid.UUID = Field(..., description="ID of the agent that owns this task.")
+    agent_id: int = Field(..., ge=1, description="ID of the agent that owns this task.")
+    execution_id: Optional[int] = Field(
+        default=None,
+        ge=1,
+        description="Optional database Execution ID linked to this scheduled task.",
+    )
     name: str = Field(..., min_length=1, max_length=255, description="Human-readable task name.")
     priority: int = Field(
         default=TaskPriority.NORMAL,

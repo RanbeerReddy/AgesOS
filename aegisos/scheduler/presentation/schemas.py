@@ -20,7 +20,12 @@ from aegisos.scheduler.domain.models import SchedulerAlgorithm, TaskPriority, Ta
 class SubmitTaskRequest(BaseModel):
     """Request body for submitting a new task to the scheduler."""
 
-    agent_id: uuid.UUID = Field(..., description="ID of the agent submitting the task.")
+    agent_id: int = Field(..., ge=1, description="ID of the agent submitting the task.")
+    execution_id: Optional[int] = Field(
+        default=None,
+        ge=1,
+        description="Optional database Execution ID linked to this scheduled task.",
+    )
     name: str = Field(..., min_length=1, max_length=255, description="Human-readable task name.")
     priority: int = Field(
         default=TaskPriority.NORMAL,
@@ -39,7 +44,8 @@ class TaskResponse(BaseModel):
     """Response body representing a single task."""
 
     id: uuid.UUID
-    agent_id: uuid.UUID
+    agent_id: int
+    execution_id: Optional[int]
     name: str
     priority: int
     algorithm: SchedulerAlgorithm

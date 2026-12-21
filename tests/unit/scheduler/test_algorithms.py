@@ -21,7 +21,7 @@ from aegisos.scheduler.infrastructure.algorithms.round_robin import RoundRobinSc
 def make_task(name: str = "task", priority: int = TaskPriority.NORMAL) -> Task:
     """Helper to build a Task domain object with minimal required fields."""
     return Task(
-        agent_id=uuid.uuid4(),
+        agent_id=1,
         name=name,
         priority=priority,
         algorithm=SchedulerAlgorithm.FIFO,

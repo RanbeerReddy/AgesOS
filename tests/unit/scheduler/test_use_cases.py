@@ -41,7 +41,7 @@ from aegisos.scheduler.infrastructure.engine import SchedulerEngine
 
 
 def make_task(name: str = "test-task", priority: int = 5) -> Task:
-    return Task(agent_id=uuid.uuid4(), name=name, priority=priority)
+    return Task(agent_id=1, name=name, priority=priority)
 
 
 def make_mocks() -> tuple[ITaskRepository, ISchedulerEngine, IEventPublisher, IMetricsRecorder]:

@@ -1,7 +1,7 @@
 """
 Scheduler REST API router.
 
-Exposes all Scheduler operations as HTTP endpoints under /api/v1/scheduler/.
+Exposes all Scheduler operations as HTTP endpoints under /scheduler/.
 This is the outermost layer of the Clean Architecture — it only:
   1. Parses and validates HTTP requests.
   2. Invokes the appropriate Use Case via Dependency Injection.
@@ -80,6 +80,24 @@ def get_metrics() -> IMetricsRecorder:
     return _metrics
 
 
+def _to_task_response(task: Task) -> TaskResponse:
+    return TaskResponse(
+        id=task.id,
+        agent_id=task.agent_id,
+        execution_id=task.execution_id,
+        name=task.name,
+        priority=task.priority,
+        algorithm=task.algorithm,
+        status=task.status,
+        payload=task.payload,
+        error=task.error,
+        created_at=task.created_at,
+        started_at=task.started_at,
+        completed_at=task.completed_at,
+        duration_ms=task.duration_ms,
+    )
+
+
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
@@ -107,6 +125,7 @@ async def submit_task(
     """
     task = Task(
         agent_id=body.agent_id,
+        execution_id=body.execution_id,
         name=body.name,
         priority=body.priority,
         algorithm=body.algorithm,
@@ -128,20 +147,7 @@ async def submit_task(
         logger.exception("SchedulerError on task submit")
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
 
-    return TaskResponse(
-        id=result.id,
-        agent_id=result.agent_id,
-        name=result.name,
-        priority=result.priority,
-        algorithm=result.algorithm,
-        status=result.status,
-        payload=result.payload,
-        error=result.error,
-        created_at=result.created_at,
-        started_at=result.started_at,
-        completed_at=result.completed_at,
-        duration_ms=result.duration_ms,
-    )
+    return _to_task_response(result)
 
 
 @router.get(
@@ -160,20 +166,7 @@ async def get_task(
     except TaskNotFoundError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
-    return TaskResponse(
-        id=task.id,
-        agent_id=task.agent_id,
-        name=task.name,
-        priority=task.priority,
-        algorithm=task.algorithm,
-        status=task.status,
-        payload=task.payload,
-        error=task.error,
-        created_at=task.created_at,
-        started_at=task.started_at,
-        completed_at=task.completed_at,
-        duration_ms=task.duration_ms,
-    )
+    return _to_task_response(task)
 
 
 @router.get(
@@ -193,23 +186,7 @@ async def list_tasks(
     use_case = ListTasksUseCase(repository=repository)
     tasks = await use_case.execute(status=status_filter)
 
-    task_responses = [
-        TaskResponse(
-            id=t.id,
-            agent_id=t.agent_id,
-            name=t.name,
-            priority=t.priority,
-            algorithm=t.algorithm,
-            status=t.status,
-            payload=t.payload,
-            error=t.error,
-            created_at=t.created_at,
-            started_at=t.started_at,
-            completed_at=t.completed_at,
-            duration_ms=t.duration_ms,
-        )
-        for t in tasks
-    ]
+    task_responses = [_to_task_response(t) for t in tasks]
     return TaskListResponse(tasks=task_responses, total=len(task_responses))
 
 
@@ -237,20 +214,7 @@ async def cancel_task(
     except TaskNotFoundError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
-    return TaskResponse(
-        id=task.id,
-        agent_id=task.agent_id,
-        name=task.name,
-        priority=task.priority,
-        algorithm=task.algorithm,
-        status=task.status,
-        payload=task.payload,
-        error=task.error,
-        created_at=task.created_at,
-        started_at=task.started_at,
-        completed_at=task.completed_at,
-        duration_ms=task.duration_ms,
-    )
+    return _to_task_response(task)
 
 
 @router.get(
