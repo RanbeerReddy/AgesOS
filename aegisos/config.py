@@ -1,14 +1,26 @@
-import os
+"""Centralized application configuration loaded from environment variables and .env."""
 
-from pydantic import BaseModel
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-class Settings(BaseModel):
-    app_name: str = os.getenv("APP_NAME", "AgesOS")
-    debug: bool = os.getenv("DEBUG", "false").lower() == "true"
-    host: str = os.getenv("HOST", "127.0.0.1")
-    port: int = int(os.getenv("PORT", "8000"))
-    database_url: str = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./agesos.db")
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_name: str = "AegisOS"
+    debug: bool = False
+    host: str = "127.0.0.1"
+    port: int = 8000
+    database_url: str = "sqlite+aiosqlite:///./aegisos.db"
+    redis_url: str = "redis://localhost:6379/0"
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_model: str = "llama3.2"
+    ollama_timeout_seconds: float = 30.0
+    max_reasoning_iterations: int = 10
+    max_execution_seconds: float = 60.0
 
 
 settings = Settings()
