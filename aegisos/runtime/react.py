@@ -12,6 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from aegisos.checkpoint.manager import CHECKPOINT_SCHEMA_VERSION, save_checkpoint
 from aegisos.config import settings
 from aegisos.llm.provider import LLMProvider
+from aegisos.memory.context import assemble_context
+from aegisos.memory.manager import MemoryManager
 from aegisos.security.policy import ExecutionContext, PermissionDeniedError
 from aegisos.tools.registry import EffectClass
 
@@ -35,6 +37,8 @@ class ReActExecutor:
         max_iterations: int | None = None,
         max_duration: float | None = None,
         checkpoint_session_factory: async_sessionmaker[AsyncSession] | None = None,
+        memory_manager: MemoryManager | None = None,
+        memory_session_factory: async_sessionmaker[AsyncSession] | None = None,
     ) -> None:
         self._provider = provider
         self._tool_executor = tool_executor
@@ -47,6 +51,10 @@ class ReActExecutor:
             settings.max_execution_seconds if max_duration is None else max_duration
         )
         self._checkpoint_session_factory = checkpoint_session_factory
+        self._memory_manager = memory_manager
+        self._memory_session_factory = (
+            memory_session_factory or checkpoint_session_factory
+        )
 
     async def execute(self, agent_id: int, task_input: str, execution_id: int) -> str:
         context = ExecutionContext(agent_id=agent_id, execution_id=execution_id)
@@ -118,7 +126,20 @@ class ReActExecutor:
         start_step: int = 0,
     ) -> str:
         if initial_state is None:
-            messages: list[dict[str, Any]] = [{"role": "user", "content": task_input}]
+            memories: list[str] = []
+            if (
+                self._memory_manager is not None
+                and self._memory_session_factory is not None
+            ):
+                memories = await self._memory_manager.retrieve_memories(
+                    self._memory_session_factory,
+                    context.agent_id,
+                    task_input,
+                )
+            messages: list[dict[str, Any]] = assemble_context(
+                [{"role": "user", "content": task_input}],
+                memories=memories,
+            )
             iterations_completed = 0
             deadline_epoch = time.time() + self.max_duration
             step = 0
@@ -143,7 +164,8 @@ class ReActExecutor:
         )
 
         while iterations_completed < self.max_iterations:
-            response = await self._provider.chat(messages, tools=tools)
+            bounded_messages = assemble_context(messages)
+            response = await self._provider.chat(bounded_messages, tools=tools)
             if response.tool_call is None:
                 return response.content or ""
 
