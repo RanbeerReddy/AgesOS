@@ -14,13 +14,13 @@ dependencies = [
     "aiosqlite==0.22.1",
     "pydantic==2.14.4",
     "pydantic-settings==2.16.4",
+    "httpx==0.29.0",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest==9.2.0",
     "pytest-asyncio==1.5.0",
-    "httpx==0.29.0",
 ]
 
 [build-system]

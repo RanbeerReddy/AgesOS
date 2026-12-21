@@ -21,6 +21,15 @@ class Settings(BaseSettings):
     ollama_timeout_seconds: float = 30.0
     max_reasoning_iterations: int = 10
     max_execution_seconds: float = 60.0
+    agent_tool_permissions: dict[str, dict[str, str]] = {}
+    sandbox_image: str = "aegisos-sandbox:latest"
+    sandbox_cpus: str = "0.5"
+    sandbox_memory: str = "128m"
+    sandbox_pids_limit: int = 32
+    sandbox_timeout_seconds: float = 10.0
+    sandbox_tmpfs_size: str = "16m"
+    sandbox_max_output_bytes: int = 65536
+    sandbox_max_source_bytes: int = 16384
 
 
 settings = Settings()
