@@ -97,6 +97,43 @@ AegisOS abstracts these responsibilities into reusable runtime services, allowin
 
 ---
 
+# Project Structure
+
+```text
+.
+├── aegisos/
+│   ├── config.py          # Centralized environment-backed configuration (Settings)
+│   ├── main.py            # FastAPI entrypoint, lifespan, and router registration
+│   ├── api/               # REST API routes and Pydantic request/response schemas
+│   ├── runtime/           # Runtime core: AgentRuntimeManager and lifecycle state machine
+│   ├── database/          # Persistence layer: ORM models, async session, CRUD operations
+│   └── scheduler/         # Agent Scheduler module (domain, application, infrastructure, presentation)
+├── docs/                  # Research paper and project documentation
+├── frontend/              # Reserved for future dashboard UI
+├── scripts/               # Utility scripts (seed.py placeholder)
+├── tests/
+│   ├── unit/              # Isolated unit tests (config, runtime, scheduler)
+│   └── integration/       # FastAPI and SQLite async integration tests
+├── docker-compose.yml     # Local PostgreSQL (pgvector) and Redis services
+├── pyproject.toml         # Project metadata and pytest configuration
+└── requirements.txt       # Runtime and test dependencies
+```
+
+### Runtime Module Status
+
+- **Implemented:** Runtime Core (`aegisos/runtime/`), Agent Scheduler (`aegisos/scheduler/` — note: HTTP router is not yet mounted in `aegisos/main.py`).
+- **Not yet implemented:** Memory Manager, Permission Engine, Context Manager, Tool Runtime, Checkpoint Manager, Recovery Engine, Planner, Observability Module, Policy Engine, Communication Bus.
+
+### Starting the Application
+
+```bash
+uvicorn aegisos.main:app --reload
+```
+
+Health check: `GET /health`
+
+---
+
 # Core Components
 
 ## Agent Scheduler
