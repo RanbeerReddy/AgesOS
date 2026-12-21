@@ -26,7 +26,11 @@ class LLMProviderError(Exception):
 
 
 class LLMProvider(Protocol):
-    async def chat(self, messages: list[dict[str, Any]]) -> LLMResponse: ...
+    async def chat(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]] | None = None,
+    ) -> LLMResponse: ...
 
 
 class OllamaProvider:
@@ -42,9 +46,19 @@ class OllamaProvider:
         self.timeout = settings.ollama_timeout_seconds if timeout is None else timeout
         self._transport = transport
 
-    async def chat(self, messages: list[dict[str, Any]]) -> LLMResponse:
+    async def chat(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]] | None = None,
+    ) -> LLMResponse:
         url = f"{self.base_url}/api/chat"
-        payload = {"model": self.model, "messages": messages, "stream": False}
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "messages": messages,
+            "stream": False,
+        }
+        if tools:
+            payload["tools"] = tools
         try:
             async with httpx.AsyncClient(
                 timeout=self.timeout, transport=self._transport

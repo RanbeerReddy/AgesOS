@@ -37,3 +37,9 @@ class ExecutionResponse(BaseModel):
 class RuntimesResponse(BaseModel):
     active_count: int
     active_agent_ids: list[int]
+
+
+class RecoveryResponse(BaseModel):
+    execution_id: int
+    status: str
+    restored_step: int

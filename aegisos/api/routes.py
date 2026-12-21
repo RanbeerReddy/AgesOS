@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from aegisos.api.schemas import (
     AgentCreate,
     AgentResponse,
     ExecutionCreate,
     ExecutionResponse,
+    RecoveryResponse,
     RuntimesResponse,
 )
 from aegisos.database.operations import (
@@ -17,12 +18,23 @@ from aegisos.database.operations import (
     list_executions_by_agent,
 )
 from aegisos.database.session import get_session
+from aegisos.recovery.engine import (
+    CheckpointNotFoundError,
+    InvalidCheckpointError,
+    RecoveryConflictError,
+    RecoveryEngine,
+    RecoveryNotFoundError,
+    get_recovery_engine,
+    get_recovery_executor,
+    get_recovery_session_factory,
+)
 from aegisos.runtime.execution import (
     AgentNotRunningError,
     ExecutionHandler,
     ExecutorNotConfiguredError,
     get_execution_handler,
 )
+from aegisos.runtime.react import ReActExecutor
 from aegisos.runtime.lifecycle import (
     AgentNotFoundError,
     InvalidTransitionError,
@@ -222,3 +234,31 @@ async def execute_agent_endpoint(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
         ) from exc
     return ExecutionResponse.model_validate(execution)
+
+
+@router.post("/executions/{execution_id}/recover", response_model=RecoveryResponse)
+async def recover_execution_endpoint(
+    execution_id: int,
+    engine: RecoveryEngine = Depends(get_recovery_engine),
+    session_factory: async_sessionmaker[AsyncSession] = Depends(
+        get_recovery_session_factory
+    ),
+    executor: ReActExecutor = Depends(get_recovery_executor),
+) -> RecoveryResponse:
+    try:
+        execution, restored_step = await engine.recover(
+            session_factory, execution_id, executor
+        )
+    except (RecoveryNotFoundError, CheckpointNotFoundError) as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except InvalidCheckpointError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+    except RecoveryConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    return RecoveryResponse(
+        execution_id=execution.id,
+        status=execution.status,
+        restored_step=restored_step,
+    )
