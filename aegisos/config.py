@@ -30,6 +30,14 @@ class Settings(BaseSettings):
     sandbox_tmpfs_size: str = "16m"
     sandbox_max_output_bytes: int = 65536
     sandbox_max_source_bytes: int = 16384
+    ollama_embed_model: str = "nomic-embed-text"
+    chroma_persist_dir: str = "./chroma_db"
+    memory_recent_limit: int = 3
+    memory_semantic_top_k: int = 3
+    memory_max_combined: int = 5
+    context_max_tokens: int = 4096
+    context_reserved_output_tokens: int = 512
+    context_memory_budget_tokens: int = 1024
 
 
 settings = Settings()
