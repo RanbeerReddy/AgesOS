@@ -34,17 +34,17 @@ class FakeExecutor:
     def __init__(self, response: str = "done") -> None:
         self.response = response
 
-    async def execute(self, agent_id: int, task_input: str) -> str:
+    async def execute(self, agent_id: int, task_input: str, execution_id: int) -> str:
         return f"{self.response}:{agent_id}:{task_input}"
 
 
 class FailingExecutor:
-    async def execute(self, agent_id: int, task_input: str) -> str:
+    async def execute(self, agent_id: int, task_input: str, execution_id: int) -> str:
         raise RuntimeError("executor boom")
 
 
 class CancellingExecutor:
-    async def execute(self, agent_id: int, task_input: str) -> str:
+    async def execute(self, agent_id: int, task_input: str, execution_id: int) -> str:
         raise asyncio.CancelledError()
 
 

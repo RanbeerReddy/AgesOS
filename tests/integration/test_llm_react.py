@@ -21,6 +21,7 @@ from aegisos.runtime.execution import ExecutionHandler
 from aegisos.runtime.lifecycle import start_agent
 from aegisos.runtime.manager import AgentRuntimeManager
 from aegisos.runtime.react import ReActExecutor
+from aegisos.security.policy import ExecutionContext
 
 
 class FakeLLMProvider:
@@ -29,7 +30,11 @@ class FakeLLMProvider:
         self._delay = delay
         self.calls: list[list[dict[str, Any]]] = []
 
-    async def chat(self, messages: list[dict[str, Any]]) -> LLMResponse:
+    async def chat(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]] | None = None,
+    ) -> LLMResponse:
         self.calls.append(copy.deepcopy(messages))
         if self._delay:
             await asyncio.sleep(self._delay)
@@ -37,7 +42,11 @@ class FakeLLMProvider:
 
 
 class ErrorLLMProvider:
-    async def chat(self, messages: list[dict[str, Any]]) -> LLMResponse:
+    async def chat(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]] | None = None,
+    ) -> LLMResponse:
         raise LLMProviderError("provider unavailable")
 
 
@@ -45,7 +54,16 @@ class FakeToolExecutor:
     def __init__(self) -> None:
         self.calls: list[tuple[str, dict[str, Any]]] = []
 
-    async def execute_tool(self, name: str, arguments: dict[str, Any]) -> str:
+    def list_tools(self, agent_id: int | None = None) -> list[dict[str, Any]]:
+        return []
+
+    async def execute_tool(
+        self,
+        name: str,
+        arguments: dict[str, Any],
+        context: ExecutionContext,
+        before_execute: Any = None,
+    ) -> str:
         self.calls.append((name, arguments))
         return f"result({name}:{arguments.get('x')})"
 
@@ -145,7 +163,7 @@ def test_react_multi_iteration_and_final_response() -> None:
         tools = FakeToolExecutor()
         executor = ReActExecutor(provider=provider, tool_executor=tools, max_iterations=5)
 
-        output = await executor.execute(agent_id=1, task_input="do work")
+        output = await executor.execute(agent_id=1, task_input="do work", execution_id=1)
         assert output == "final answer"
         assert tools.calls == [("step1", {"x": 1}), ("step2", {"x": 2})]
         assert len(provider.calls) == 3
@@ -162,7 +180,7 @@ def test_react_tool_without_executor_raises() -> None:
         )
         executor = ReActExecutor(provider=provider, tool_executor=None, max_iterations=3)
         with pytest.raises(RuntimeError, match="no tool executor"):
-            await executor.execute(agent_id=1, task_input="use tool")
+            await executor.execute(agent_id=1, task_input="use tool", execution_id=1)
 
     asyncio.run(run())
 
