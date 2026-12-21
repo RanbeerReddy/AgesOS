@@ -1,7 +1,29 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from aegisos.agents.lifecycle import (
+from aegisos.api.schemas import (
+    AgentCreate,
+    AgentResponse,
+    ExecutionCreate,
+    ExecutionResponse,
+    RuntimesResponse,
+)
+from aegisos.database.operations import (
+    create_agent,
+    create_execution,
+    get_agent,
+    get_execution,
+    list_agents,
+    list_executions_by_agent,
+)
+from aegisos.database.session import get_session
+from aegisos.runtime.execution import (
+    AgentNotRunningError,
+    ExecutionHandler,
+    ExecutorNotConfiguredError,
+    get_execution_handler,
+)
+from aegisos.runtime.lifecycle import (
     AgentNotFoundError,
     InvalidTransitionError,
     pause_agent,
@@ -9,22 +31,20 @@ from aegisos.agents.lifecycle import (
     start_agent,
     stop_agent,
 )
-from aegisos.database.database import (
-    create_agent,
-    create_execution,
-    get_agent,
-    get_execution,
-    get_session,
-    list_agents,
-    list_executions_by_agent,
-)
 from aegisos.runtime.manager import runtime_manager
-from aegisos.schemas import (
-    AgentCreate,
-    AgentResponse,
-    ExecutionCreate,
-    ExecutionResponse,
-    RuntimesResponse,
+from aegisos.scheduler.application.interfaces import (
+    IEventPublisher,
+    IMetricsRecorder,
+    ISchedulerEngine,
+    ITaskRepository,
+)
+from aegisos.scheduler.application.use_cases import SubmitTaskUseCase
+from aegisos.scheduler.domain.models import Task
+from aegisos.scheduler.presentation.router import (
+    get_engine,
+    get_metrics,
+    get_publisher,
+    get_repository,
 )
 
 router = APIRouter()
@@ -67,12 +87,30 @@ async def create_execution_endpoint(
     agent_id: int,
     payload: ExecutionCreate,
     session: AsyncSession = Depends(get_session),
+    repository: ITaskRepository = Depends(get_repository),
+    engine: ISchedulerEngine = Depends(get_engine),
+    publisher: IEventPublisher = Depends(get_publisher),
+    metrics: IMetricsRecorder = Depends(get_metrics),
 ) -> ExecutionResponse:
     agent = await get_agent(session, agent_id)
     if agent is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Agent not found")
     execution = await create_execution(
         session, agent_id=agent_id, task_input=payload.task_input
+    )
+    use_case = SubmitTaskUseCase(
+        repository=repository,
+        engine=engine,
+        publisher=publisher,
+        metrics=metrics,
+    )
+    await use_case.execute(
+        Task(
+            agent_id=agent_id,
+            execution_id=execution.id,
+            name=f"execution-{execution.id}",
+            payload={"task_input": payload.task_input},
+        )
     )
     return ExecutionResponse.model_validate(execution)
 
@@ -164,3 +202,23 @@ async def stop_agent_endpoint(
     except InvalidTransitionError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     return AgentResponse.model_validate(agent)
+
+
+@router.post("/agents/{agent_id}/execute", response_model=ExecutionResponse)
+async def execute_agent_endpoint(
+    agent_id: int,
+    payload: ExecutionCreate,
+    session: AsyncSession = Depends(get_session),
+    handler: ExecutionHandler = Depends(get_execution_handler),
+) -> ExecutionResponse:
+    try:
+        execution = await handler.execute(session, agent_id, payload.task_input)
+    except AgentNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except AgentNotRunningError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except ExecutorNotConfiguredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+        ) from exc
+    return ExecutionResponse.model_validate(execution)

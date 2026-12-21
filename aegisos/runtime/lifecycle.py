@@ -2,8 +2,8 @@ from enum import Enum
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from aegisos.database.database import get_agent
 from aegisos.database.models import Agent
+from aegisos.database.operations import get_agent
 from aegisos.runtime.manager import AgentRuntimeManager, runtime_manager
 
 
