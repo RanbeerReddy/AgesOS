@@ -8,15 +8,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from aegisos import main
-from aegisos.database import database
-from aegisos.database.database import (
+from aegisos.database import session as db_session
+from aegisos.database.operations import (
     create_agent,
-    create_db_engine,
     create_execution,
     get_agent,
     get_execution,
-    init_db,
 )
+from aegisos.database.session import create_db_engine, init_db
 
 
 def _temp_db_url(tmp_path: Path) -> str:
@@ -49,7 +48,7 @@ def test_app_startup_initializes_db_and_health(
         await init_db(test_engine)
 
     monkeypatch.setattr(main, "init_db", init_test_db)
-    monkeypatch.setattr(database, "engine", test_engine)
+    monkeypatch.setattr(db_session, "engine", test_engine)
 
     with TestClient(main.app) as client:
         response = client.get("/health")

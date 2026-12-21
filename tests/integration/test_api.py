@@ -7,13 +7,27 @@ from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from aegisos import main
-from aegisos.database.database import create_db_engine, get_session, init_db
+from aegisos.database.session import create_db_engine, get_session, init_db
+from aegisos.scheduler.infrastructure.engine import SchedulerEngine
+from aegisos.scheduler.infrastructure.metrics import create_metrics
+from aegisos.scheduler.infrastructure.publisher import NoOpEventPublisher
+from aegisos.scheduler.infrastructure.repository import InMemoryTaskRepository
+from aegisos.scheduler.presentation.router import (
+    get_engine,
+    get_metrics,
+    get_publisher,
+    get_repository,
+)
 
 
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     test_engine = create_db_engine(f"sqlite+aiosqlite:///{tmp_path / 'test.db'}")
     session_factory = async_sessionmaker(test_engine, expire_on_commit=False)
+    scheduler_repo = InMemoryTaskRepository()
+    scheduler_engine = SchedulerEngine()
+    scheduler_publisher = NoOpEventPublisher()
+    scheduler_metrics = create_metrics()
 
     async def override_get_session() -> AsyncGenerator[AsyncSession, None]:
         async with session_factory() as session:
@@ -25,6 +39,10 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
     monkeypatch.setattr(main, "engine", test_engine)
     monkeypatch.setattr(main, "init_db", init_test_db)
     main.app.dependency_overrides[get_session] = override_get_session
+    main.app.dependency_overrides[get_repository] = lambda: scheduler_repo
+    main.app.dependency_overrides[get_engine] = lambda: scheduler_engine
+    main.app.dependency_overrides[get_publisher] = lambda: scheduler_publisher
+    main.app.dependency_overrides[get_metrics] = lambda: scheduler_metrics
 
     try:
         with TestClient(main.app) as test_client:
@@ -123,3 +141,34 @@ def test_validation_errors(client: TestClient) -> None:
         == 422
     )
     assert client.get("/executions/not-an-int").status_code == 422
+
+
+def test_execution_enqueues_linked_scheduler_task(client: TestClient) -> None:
+    agent = client.post("/agents", json={"name": "scheduled-worker"}).json()
+    execution = client.post(
+        f"/agents/{agent['id']}/executions", json={"task_input": "run audit"}
+    ).json()
+
+    tasks_resp = client.get("/scheduler/tasks")
+    assert tasks_resp.status_code == 200
+    body = tasks_resp.json()
+    assert body["total"] == 1
+    task = body["tasks"][0]
+    assert task["agent_id"] == agent["id"]
+    assert task["execution_id"] == execution["id"]
+    assert task["status"] == "PENDING"
+    assert task["payload"] == {"task_input": "run audit"}
+
+    stats_resp = client.get("/scheduler/stats")
+    assert stats_resp.status_code == 200
+    assert stats_resp.json()["queue_depth"] == 1
+
+    health_resp = client.get("/scheduler/health")
+    assert health_resp.status_code == 200
+    assert health_resp.json()["status"] == "healthy"
+    assert health_resp.json()["pending_tasks"] == 1
+
+    cancel_resp = client.delete(f"/scheduler/tasks/{task['id']}")
+    assert cancel_resp.status_code == 200
+    assert cancel_resp.json()["status"] == "CANCELLED"
+    assert client.get("/scheduler/stats").json()["queue_depth"] == 0

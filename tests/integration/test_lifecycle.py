@@ -6,19 +6,15 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from aegisos import main, routes
-from aegisos.agents.lifecycle import (
+from aegisos import main
+from aegisos.api import routes
+from aegisos.database.operations import create_agent, get_agent
+from aegisos.database.session import create_db_engine, get_session, init_db
+from aegisos.runtime.lifecycle import (
     AgentNotFoundError,
     AgentStatus,
     InvalidTransitionError,
     transition_agent,
-)
-from aegisos.database.database import (
-    create_agent,
-    create_db_engine,
-    get_agent,
-    get_session,
-    init_db,
 )
 from aegisos.runtime.manager import AgentRuntimeManager
 
