@@ -3,7 +3,7 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from aegisos.database.models import Agent, Execution
+from aegisos.database.models import Agent, AuditLog, Execution
 
 
 async def create_agent(
@@ -61,3 +61,24 @@ async def list_executions_by_agent(
         .order_by(Execution.id)
     )
     return list(result.scalars().all())
+
+
+async def create_audit_log(
+    session: AsyncSession,
+    agent_id: int,
+    execution_id: int,
+    tool_name: str,
+    decision: str,
+    reason: str,
+) -> AuditLog:
+    entry = AuditLog(
+        agent_id=agent_id,
+        execution_id=execution_id,
+        tool_name=tool_name,
+        decision=decision,
+        reason=reason,
+    )
+    session.add(entry)
+    await session.commit()
+    await session.refresh(entry)
+    return entry
