@@ -1,10 +1,10 @@
 # AegisOS Architecture & Flow Diagrams
 
-All 10 architecture diagrams and execution flows rendered as PNG images from the actual codebase.
+All 11 architecture diagrams and execution flows rendered as PNG images from the actual codebase.
 
 Back to [README.md](./README.md) · File directory in [file-map.md](./file-map.md)
 
-**Contents:** [1. System Architecture](#1-overall-system-architecture) · [2. Agent Lifecycle](#2-agent-lifecycle-state-machine) · [3. Execution & ReAct Loop](#3-task-execution--react-loop) · [4. Tool Registry & Auth](#4-tool-registry--authorization-flow) · [5. Docker Sandbox & C++ Supervisor](#5-docker-sandbox--c-process-supervision) · [6. Checkpointing & Recovery](#6-checkpointing--crash-recovery) · [7. Memory & Retrieval](#7-memory-management--semantic-retrieval) · [8. Scheduling & Concurrency](#8-scheduling--concurrency-management) · [9. End-to-End Flow](#9-complete-end-to-end-execution-flow) · [10. Database ERD](#10-database-entity-relationship-diagram)
+**Contents:** [1. System Architecture](#1-overall-system-architecture) · [2. Agent Lifecycle](#2-agent-lifecycle-state-machine) · [3. Execution & ReAct Loop](#3-task-execution--react-loop) · [4. Tool Registry & Auth](#4-tool-registry--authorization-flow) · [5. Docker Sandbox & C++ Supervisor](#5-docker-sandbox--c-process-supervision) · [6. Checkpointing & Recovery](#6-checkpointing--crash-recovery) · [7. Memory & Retrieval](#7-memory-management--semantic-retrieval) · [8. Scheduling & Concurrency](#8-scheduling--concurrency-management) · [9. End-to-End Flow](#9-complete-end-to-end-execution-flow) · [10. Database ERD](#10-database-entity-relationship-diagram) · [11. Software Development Lifecycle](#11-software-development-lifecycle)
 
 **Color Legend:** Green = Implemented · Yellow = Partially Implemented · Gray (dashed) = Pending · Blue = External / Infra
 
@@ -153,3 +153,11 @@ Actual SQLAlchemy 2.0 schema defined in [aegisos/database/models.py](../aegisos/
 | `InMemoryTaskRepository` | [scheduler/infrastructure/repository.py](../aegisos/scheduler/infrastructure/repository.py) | `dict[UUID, Task]` (`agent_id: int`, optional `execution_id: int`) | Partially Implemented (in-memory) |
 | `ChromaArchivalStore` | [memory/archival.py](../aegisos/memory/archival.py) | Collection `aegisos_memory_{embed_model}`, id `exec:{execution_id}` | Partially Implemented (opt-in) |
 | PostgreSQL (`pgvector`) + Redis | [docker-compose.yml](../docker-compose.yml) | Provisioned via Docker Compose | Pending (not connected) |
+
+---
+
+## 11. Software Development Lifecycle
+
+![Software Development Lifecycle](./images/11-software-development-lifecycle.png)
+
+- Follows AegisOS's progression from [ROADMAP.md](../ROADMAP.md) and [ARCHITECTURE.md](../ARCHITECTURE.md) through Python (`aegisos/`) and C++ (`native/`) implementation, CI checks ([lint.yml](../.github/workflows/lint.yml), [tests.yml](../.github/workflows/tests.yml)), Docker packaging ([Dockerfile.sandbox](../docker/Dockerfile.sandbox), [docker-compose.yml](../docker-compose.yml)), and production/roadmap iteration.
