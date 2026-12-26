@@ -87,6 +87,44 @@ class TestFIFOScheduler:
     def test_fifo_name(self) -> None:
         assert FIFOScheduler().name == "FIFO"
 
+    @pytest.mark.asyncio
+    async def test_fifo_paused_head_does_not_block_eligible_tasks(self) -> None:
+        from aegisos.scheduler.infrastructure.engine import SchedulerEngine
+
+        engine = SchedulerEngine(algorithm=SchedulerAlgorithm.FIFO)
+        paused = Task(agent_id=1, name="paused-head")
+        ok1 = Task(agent_id=2, name="ok-1")
+        ok2 = Task(agent_id=2, name="ok-2")
+        await engine.enqueue(paused)
+        await engine.enqueue(ok1)
+        await engine.enqueue(ok2)
+
+        statuses = {1: "paused", 2: "running"}
+        dispatched: list[str] = []
+
+        async def get_status(agent_id: int) -> str | None:
+            return statuses.get(agent_id)
+
+        async def runner(task: Task) -> None:
+            dispatched.append(task.name)
+
+        bg1 = await engine.dispatch_next(get_status, runner)
+        assert bg1 is not None
+        await bg1
+        bg2 = await engine.dispatch_next(get_status, runner)
+        assert bg2 is not None
+        await bg2
+        assert dispatched == ["ok-1", "ok-2"]
+        assert await engine.pending_count() == 1
+
+        # Once agent 1 resumes, the retained task dispatches
+        statuses[1] = "running"
+        bg3 = await engine.dispatch_next(get_status, runner)
+        assert bg3 is not None
+        await bg3
+        assert dispatched == ["ok-1", "ok-2", "paused-head"]
+        assert await engine.pending_count() == 0
+
 
 # ---------------------------------------------------------------------------
 # Priority Tests
@@ -113,8 +151,8 @@ class TestPriorityScheduler:
     async def test_priority_tie_broken_by_fifo(self) -> None:
         """Tasks with equal priority should respect insertion order."""
         sched = PriorityScheduler()
-        t1 = make_task("first", priority=5)
-        t2 = make_task("second", priority=5)
+        t1 = make_task("first", priority=TaskPriority.NORMAL)
+        t2 = make_task("second", priority=TaskPriority.NORMAL)
 
         await sched.enqueue(t1)
         await sched.enqueue(t2)

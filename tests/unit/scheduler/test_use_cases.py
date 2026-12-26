@@ -40,7 +40,7 @@ from aegisos.scheduler.infrastructure.repository import InMemoryTaskRepository
 from aegisos.scheduler.infrastructure.engine import SchedulerEngine
 
 
-def make_task(name: str = "test-task", priority: int = 5) -> Task:
+def make_task(name: str = "test-task", priority: int = 2) -> Task:
     return Task(agent_id=1, name=name, priority=priority)
 
 

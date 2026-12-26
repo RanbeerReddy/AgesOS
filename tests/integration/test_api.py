@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from aegisos import main
 from aegisos.database.session import create_db_engine, get_session, init_db
+from aegisos.recovery.engine import get_recovery_session_factory
 from aegisos.scheduler.infrastructure.engine import SchedulerEngine
 from aegisos.scheduler.infrastructure.metrics import create_metrics
 from aegisos.scheduler.infrastructure.publisher import NoOpEventPublisher
@@ -39,6 +40,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
     monkeypatch.setattr(main, "engine", test_engine)
     monkeypatch.setattr(main, "init_db", init_test_db)
     main.app.dependency_overrides[get_session] = override_get_session
+    main.app.dependency_overrides[get_recovery_session_factory] = lambda: session_factory
     main.app.dependency_overrides[get_repository] = lambda: scheduler_repo
     main.app.dependency_overrides[get_engine] = lambda: scheduler_engine
     main.app.dependency_overrides[get_publisher] = lambda: scheduler_publisher
@@ -157,7 +159,7 @@ def test_execution_enqueues_linked_scheduler_task(client: TestClient) -> None:
     assert task["agent_id"] == agent["id"]
     assert task["execution_id"] == execution["id"]
     assert task["status"] == "PENDING"
-    assert task["payload"] == {"task_input": "run audit"}
+    assert task["payload"] == {"task_input": "run audit", "memory_eligible": False}
 
     stats_resp = client.get("/scheduler/stats")
     assert stats_resp.status_code == 200

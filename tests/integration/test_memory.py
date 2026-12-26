@@ -243,7 +243,9 @@ def test_fallbacks_session_lifetime_and_recovery_compatibility(tmp_path: Path) -
             async with sf() as session:
                 agent = await create_agent(session, name="fb-agent")
                 await start_agent(session, agent.id, mgr)
-                ex_prev = await create_execution(session, agent.id, "prev fact")
+                ex_prev = await create_execution(
+                    session, agent.id, "prev fact", memory_eligible=True
+                )
                 ex_prev.status = ExecutionStatus.COMPLETED.value
                 ex_prev.task_output = "alpha"
                 await session.commit()
