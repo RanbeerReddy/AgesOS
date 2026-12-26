@@ -1,12 +1,14 @@
 """Minimal LLM provider abstraction and Ollama HTTP implementation."""
 
 import json
+import time
 from dataclasses import dataclass
 from typing import Any, Protocol
 
 import httpx
 
 from aegisos.config import settings
+from aegisos.runtime.limits import ResourceLimiter, resource_limiter
 
 
 @dataclass
@@ -40,17 +42,21 @@ class OllamaProvider:
         model: str | None = None,
         timeout: float | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
+        limiter: ResourceLimiter | None = None,
     ) -> None:
         self.base_url = (base_url or settings.ollama_base_url).rstrip("/")
         self.model = model or settings.ollama_model
         self.timeout = settings.ollama_timeout_seconds if timeout is None else timeout
         self._transport = transport
+        self._limiter = limiter or resource_limiter
 
     async def chat(
         self,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
     ) -> LLMResponse:
+        from aegisos.observability.metrics import runtime_metrics
+
         url = f"{self.base_url}/api/chat"
         payload: dict[str, Any] = {
             "model": self.model,
@@ -59,14 +65,18 @@ class OllamaProvider:
         }
         if tools:
             payload["tools"] = tools
+        started = time.monotonic()
         try:
-            async with httpx.AsyncClient(
-                timeout=self.timeout, transport=self._transport
-            ) as client:
-                response = await client.post(url, json=payload)
-                response.raise_for_status()
+            async with self._limiter.acquire_llm():
+                async with httpx.AsyncClient(
+                    timeout=self.timeout, transport=self._transport
+                ) as client:
+                    response = await client.post(url, json=payload)
+                    response.raise_for_status()
         except httpx.HTTPError as exc:
             raise LLMProviderError(f"Ollama request failed: {exc}") from exc
+        finally:
+            runtime_metrics.record_duration("model_request", time.monotonic() - started)
 
         try:
             data = response.json()
