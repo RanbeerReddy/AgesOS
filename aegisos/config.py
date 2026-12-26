@@ -38,6 +38,13 @@ class Settings(BaseSettings):
     context_max_tokens: int = 4096
     context_reserved_output_tokens: int = 512
     context_memory_budget_tokens: int = 1024
+    aging_interval_seconds: float = 30.0
+    max_runtimes: int = 5
+    max_concurrent_llm_calls: int = 2
+    max_concurrent_tool_calls: int = 2
+    approval_timeout_seconds: float = 120.0
+    operator_token: str | None = None
+    operator_token_path: str = "./.aegisos_operator_token"
 
 
 settings = Settings()
