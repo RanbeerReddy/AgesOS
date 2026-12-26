@@ -35,7 +35,7 @@ from aegisos.scheduler.domain.exceptions import (
     TaskAlreadyExistsError,
     TaskNotFoundError,
 )
-from aegisos.scheduler.domain.models import Task, TaskStatus
+from aegisos.scheduler.domain.models import SchedulerAlgorithm, Task, TaskStatus
 from aegisos.scheduler.infrastructure.engine import SchedulerEngine
 from aegisos.scheduler.infrastructure.metrics import create_metrics
 from aegisos.scheduler.infrastructure.publisher import NoOpEventPublisher
@@ -59,7 +59,7 @@ router = APIRouter(prefix="/scheduler", tags=["Scheduler"])
 # For now they are module-level singletons wired via FastAPI Depends.
 
 _repository: ITaskRepository = InMemoryTaskRepository()
-_engine: ISchedulerEngine = SchedulerEngine()
+_engine: ISchedulerEngine = SchedulerEngine(algorithm=SchedulerAlgorithm.PRIORITY)
 _publisher: IEventPublisher = NoOpEventPublisher()
 _metrics: IMetricsRecorder = create_metrics()
 

@@ -29,9 +29,9 @@ class SubmitTaskRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=255, description="Human-readable task name.")
     priority: int = Field(
         default=TaskPriority.NORMAL,
-        ge=1,
-        le=100,
-        description="Task priority (1=lowest, 100=highest).",
+        ge=0,
+        le=3,
+        description="Task priority (0=CRITICAL, 1=HIGH, 2=NORMAL, 3=LOW).",
     )
     algorithm: SchedulerAlgorithm = Field(
         default=SchedulerAlgorithm.FIFO,
