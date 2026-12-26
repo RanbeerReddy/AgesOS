@@ -30,6 +30,7 @@ ENV/
 # IDEs / editors
 .vscode/
 .idea/
+.vs/
 
 # OS files
 .DS_Store
@@ -45,6 +46,17 @@ Thumbs.db
 
 # SQLite databases
 *.db
+
+# Operator session token (runtime)
+.aegisos_operator_token
+
+# Local ChromaDB persistence
+chroma_db/
+
+# Node / Electron desktop build artifacts
+node_modules/
+desktop/dist/
+desktop/dist-electron/
 
 # Package managers
 pip-wheel-metadata/
