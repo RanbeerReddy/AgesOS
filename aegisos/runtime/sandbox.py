@@ -1,4 +1,5 @@
 import asyncio
+import contextvars
 import logging
 import re
 import time
@@ -6,12 +7,20 @@ import uuid
 from dataclasses import dataclass
 
 from aegisos.config import settings
+from aegisos.observability.metrics import runtime_metrics
 
 logger = logging.getLogger(__name__)
 
-_SUPERVISOR_RE = re.compile(
-    r"^\[supervisor\] exit_code=(-?\d+) signal=(\d+) user_cpu_s=([0-9.]+) sys_cpu_s=([0-9.]+) max_rss_kb=(\d+)$"
+current_execution_id: contextvars.ContextVar[int | None] = contextvars.ContextVar(
+    "aegisos_current_execution_id", default=None
 )
+
+_SUPERVISOR_RE = re.compile(
+    r"^\[supervisor\] exit_code=(-?\d+) signal=(\d+)"
+    r"(?: wall_s=(-?[0-9.]+))?"
+    r" user_cpu_s=([0-9.]+) sys_cpu_s=([0-9.]+) max_rss_kb=(\d+)$"
+)
+_CHILD_PREFIX = "child: "
 
 
 class SandboxError(Exception):
@@ -32,14 +41,35 @@ class SandboxResult:
 
 def _parse_supervisor_metrics(stderr: str) -> tuple[str, float | None, int | None]:
     lines = stderr.splitlines()
-    for idx in range(len(lines) - 1, -1, -1):
-        match = _SUPERVISOR_RE.match(lines[idx].strip())
-        if match:
-            cpu_time = float(match.group(3)) + float(match.group(4))
-            peak_memory = int(match.group(5))
-            cleaned = "\n".join(lines[:idx] + lines[idx + 1 :])
-            return cleaned, cpu_time, peak_memory
-    return stderr, None, None
+    if not lines:
+        return stderr, None, None
+
+    child_lines: list[str] = []
+    supervisor_lines: list[str] = []
+    for line in lines:
+        if line.startswith(_CHILD_PREFIX):
+            child_lines.append(line[len(_CHILD_PREFIX) :])
+        elif line.startswith("[supervisor]"):
+            supervisor_lines.append(line)
+        else:
+            child_lines.append(line)
+
+    # Trust metrics only when there is exactly one trailing supervisor line and no
+    # earlier unprefixed supervisor lines that could indicate spoofing or corruption.
+    cleaned = "\n".join(child_lines)
+    if (
+        len(supervisor_lines) != 1
+        or not lines[-1].startswith("[supervisor]")
+    ):
+        return (cleaned if child_lines else stderr), None, None
+
+    match = _SUPERVISOR_RE.match(supervisor_lines[0].strip())
+    if not match:
+        return cleaned, None, None
+
+    cpu_time = float(match.group(4)) + float(match.group(5))
+    peak_memory = int(match.group(6))
+    return cleaned, cpu_time, peak_memory
 
 
 class SandboxRunner:
@@ -139,7 +169,8 @@ class SandboxRunner:
             data.extend(chunk)
         return bytes(data), truncated
 
-    async def run(self, code: str) -> SandboxResult:
+    async def run(self, code: str, execution_id: int | None = None) -> SandboxResult:
+        exec_id = current_execution_id.get() if execution_id is None else execution_id
         container_name = f"aegisos-sb-{uuid.uuid4().hex}"
         create_args = self._create_args(container_name)
         start_time = time.monotonic()
@@ -221,9 +252,21 @@ class SandboxRunner:
             await asyncio.shield(self._remove_container(container_name))
 
         duration = time.monotonic() - start_time
+        runtime_metrics.record_duration("sandbox_execution", duration)
         stdout = stdout_b.decode("utf-8", errors="replace")
         raw_stderr = stderr_b.decode("utf-8", errors="replace")
         stderr, cpu_time, peak_memory = _parse_supervisor_metrics(raw_stderr)
+        runtime_metrics.record_sandbox(
+            {
+                "execution_id": exec_id,
+                "exit_code": exit_code,
+                "timed_out": timed_out,
+                "execution_duration": round(duration, 6),
+                "cpu_time": cpu_time,
+                "peak_memory": peak_memory,
+                "output_truncated": output_truncated,
+            }
+        )
 
         return SandboxResult(
             stdout=stdout,
