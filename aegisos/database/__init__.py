@@ -1,6 +1,6 @@
 """AegisOS database and persistence layer."""
 
-from aegisos.database.models import Agent, AuditLog, Base, Checkpoint, Execution, ExecutionStatus
+from aegisos.database.models import Agent, AuditLog, Base, Checkpoint, Execution, ExecutionEvent, ExecutionStatus
 from aegisos.database.operations import (
     create_agent,
     create_audit_log,
@@ -24,6 +24,7 @@ __all__ = [
     "Base",
     "Checkpoint",
     "Execution",
+    "ExecutionEvent",
     "ExecutionStatus",
     "async_session_factory",
     "create_agent",
