@@ -7,6 +7,7 @@ from typing import Any, Protocol
 import httpx
 
 from aegisos.config import settings
+from aegisos.runtime.limits import ResourceLimiter, resource_limiter
 
 
 class EmbeddingError(Exception):
@@ -34,21 +35,24 @@ class OllamaEmbeddingClient:
         model: str | None = None,
         timeout: float | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
+        limiter: ResourceLimiter | None = None,
     ) -> None:
         self.base_url = (base_url or settings.ollama_base_url).rstrip("/")
         self.model = model or settings.ollama_embed_model
         self.timeout = settings.ollama_timeout_seconds if timeout is None else timeout
         self._transport = transport
+        self._limiter = limiter or resource_limiter
 
     async def embed(self, text: str) -> list[float]:
         url = f"{self.base_url}/api/embed"
         payload = {"model": self.model, "input": text}
         try:
-            async with httpx.AsyncClient(
-                timeout=self.timeout, transport=self._transport
-            ) as client:
-                response = await client.post(url, json=payload)
-                response.raise_for_status()
+            async with self._limiter.acquire_llm():
+                async with httpx.AsyncClient(
+                    timeout=self.timeout, transport=self._transport
+                ) as client:
+                    response = await client.post(url, json=payload)
+                    response.raise_for_status()
         except httpx.HTTPError as exc:
             raise EmbeddingError(f"Ollama embedding request failed: {exc}") from exc
 
@@ -81,11 +85,30 @@ class ChromaArchivalStore:
             self._client = chromadb.PersistentClient(path=self.persist_dir)
         return self._client.get_or_create_collection(name=_collection_name(embed_model))
 
+    def close(self) -> None:
+        client = self._client
+        self._client = None
+        if client is None:
+            return
+        system = getattr(client, "_system", None)
+        if system is not None:
+            stop = getattr(system, "stop", None)
+            if callable(stop):
+                try:
+                    stop()
+                except Exception:
+                    pass
+        clear_cache = getattr(client, "clear_system_cache", None)
+        if callable(clear_cache):
+            try:
+                clear_cache()
+            except Exception:
+                pass
+
     def _upsert_sync(
         self,
         agent_id: int,
         execution_id: int,
-        document: str,
         embedding: list[float],
         timestamp: str,
         embed_model: str,
@@ -94,7 +117,6 @@ class ChromaArchivalStore:
         collection.upsert(
             ids=[f"exec:{execution_id}"],
             embeddings=[embedding],
-            documents=[document],
             metadatas=[
                 {
                     "agent_id": agent_id,
@@ -109,17 +131,16 @@ class ChromaArchivalStore:
         self,
         agent_id: int,
         execution_id: int,
-        document: str,
         embedding: list[float],
         timestamp: str,
         embed_model: str,
+        document: str | None = None,
     ) -> None:
         try:
             await asyncio.to_thread(
                 self._upsert_sync,
                 agent_id,
                 execution_id,
-                document,
                 embedding,
                 timestamp,
                 embed_model,
