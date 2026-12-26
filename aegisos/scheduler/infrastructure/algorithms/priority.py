@@ -1,66 +1,94 @@
-"""
-Priority Scheduling Algorithm.
-
-Tasks with higher priority values are executed before tasks with
-lower priority values. Tasks with equal priority are ordered by
-arrival time (FIFO tie-breaking).
-
-Priority values follow the TaskPriority enum scale:
-    LOW=1, NORMAL=5, HIGH=10, CRITICAL=20
-"""
+"""Priority scheduling with aging across 4 fixed priority queues (0=CRITICAL..3=LOW)."""
 
 from __future__ import annotations
 
+import math
+import time
 import uuid
+from collections import deque
+from collections.abc import Callable
 from typing import Optional
 
+from aegisos.config import settings
 from aegisos.scheduler.domain.models import Task
 from aegisos.scheduler.infrastructure.algorithms.base import BaseSchedulingAlgorithm
 
+_PRIORITIES = (0, 1, 2, 3)
+
 
 class PriorityScheduler(BaseSchedulingAlgorithm):
-    """
-    Priority-based scheduling algorithm backed by a sorted list.
-
-    Higher priority tasks are always selected first. Within the same
-    priority tier, tasks are served in FIFO (arrival) order.
-    """
-
-    def __init__(self) -> None:
-        # List of (negative_priority, sequence_number, Task)
-        # We negate priority so that the highest priority sorts to index 0.
-        self._heap: list[tuple[int, int, Task]] = []
+    def __init__(
+        self,
+        aging_interval: float | None = None,
+        clock: Callable[[], float] | None = None,
+    ) -> None:
+        self._queues: dict[int, deque[tuple[int, float, Task]]] = {
+            p: deque() for p in _PRIORITIES
+        }
         self._counter: int = 0
+        self.aging_interval = (
+            settings.aging_interval_seconds if aging_interval is None else aging_interval
+        )
+        self._clock = time.monotonic if clock is None else clock
 
     @property
     def name(self) -> str:
         return "PRIORITY"
 
     async def enqueue(self, task: Task) -> None:
-        """
-        Insert a task into the priority-ordered list.
-        Negate priority for max-priority semantics on a min-heap simulation.
-        """
-        entry = (-task.priority, self._counter, task)
+        if task.priority not in self._queues:
+            raise ValueError(f"Invalid priority {task.priority}; expected 0..3")
+        self._queues[task.priority].append((self._counter, self._clock(), task))
         self._counter += 1
 
-        # Simple insertion sort to keep sorted; swap to heapq for large queues
-        self._heap.append(entry)
-        self._heap.sort(key=lambda e: (e[0], e[1]))
+    def _effective_priority(self, base_priority: int, enqueued_at: float, now: float) -> int:
+        if self.aging_interval <= 0:
+            return base_priority
+        waited = max(0.0, now - enqueued_at)
+        return max(0, base_priority - math.floor(waited / self.aging_interval))
 
     async def dequeue(self) -> Optional[Task]:
-        """Remove and return the highest-priority task."""
-        if not self._heap:
+        return await self.dequeue_matching(None)
+
+    async def dequeue_matching(
+        self, predicate: Callable[[Task], bool] | None = None
+    ) -> Optional[Task]:
+        now = self._clock()
+        best_key: tuple[int, int] | None = None
+        best_priority: int | None = None
+        best_idx: int | None = None
+
+        for priority in _PRIORITIES:
+            queue = self._queues[priority]
+            for idx, (seq, enqueued_at, task) in enumerate(queue):
+                if predicate is not None and not predicate(task):
+                    continue
+                eff = self._effective_priority(priority, enqueued_at, now)
+                key = (eff, seq)
+                if best_key is None or key < best_key:
+                    best_key = key
+                    best_priority = priority
+                    best_idx = idx
+                break  # Older entries in this queue always have smaller seq and >= aging.
+
+        if best_priority is None or best_idx is None:
             return None
-        _, _, task = self._heap.pop(0)
-        return task
+        queue = self._queues[best_priority]
+        if best_idx == 0:
+            return queue.popleft()[2]
+        entry = queue[best_idx]
+        del queue[best_idx]
+        return entry[2]
 
     async def remove(self, task_id: uuid.UUID) -> bool:
-        """Remove a specific task from the priority queue by ID."""
-        original_length = len(self._heap)
-        self._heap = [entry for entry in self._heap if entry[2].id != task_id]
-        return len(self._heap) < original_length
+        removed = False
+        for priority in _PRIORITIES:
+            queue = self._queues[priority]
+            new_q = deque(entry for entry in queue if entry[2].id != task_id)
+            if len(new_q) < len(queue):
+                removed = True
+                self._queues[priority] = new_q
+        return removed
 
     async def size(self) -> int:
-        """Return the number of tasks in the priority queue."""
-        return len(self._heap)
+        return sum(len(q) for q in self._queues.values())
