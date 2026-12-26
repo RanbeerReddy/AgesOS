@@ -3,7 +3,7 @@
 from collections.abc import AsyncGenerator
 from typing import Any
 
-from sqlalchemy import event
+from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -32,9 +32,19 @@ engine = create_db_engine(settings.database_url)
 async_session_factory = async_sessionmaker(engine, expire_on_commit=False)
 
 
+def _migrate_sqlite(sync_conn: Any) -> None:
+    cols = {row[1] for row in sync_conn.execute(text("PRAGMA table_info(executions)"))}
+    if "memory_eligible" not in cols:
+        sync_conn.execute(
+            text("ALTER TABLE executions ADD COLUMN memory_eligible BOOLEAN NOT NULL DEFAULT 0")
+        )
+
+
 async def init_db(target_engine: AsyncEngine = engine) -> None:
     async with target_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        if target_engine.url.get_backend_name() == "sqlite":
+            await conn.run_sync(_migrate_sqlite)
 
 
 async def get_session() -> AsyncGenerator[AsyncSession, None]:

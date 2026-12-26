@@ -33,11 +33,13 @@ async def create_execution(
     agent_id: int,
     task_input: str,
     task_output: str | None = None,
+    memory_eligible: bool = False,
 ) -> Execution:
     execution = Execution(
         agent_id=agent_id,
         task_input=task_input,
         task_output=task_output,
+        memory_eligible=memory_eligible,
     )
     session.add(execution)
     await session.commit()
@@ -61,6 +63,46 @@ async def list_executions_by_agent(
         .order_by(Execution.id)
     )
     return list(result.scalars().all())
+
+
+async def list_executions_paginated(
+    session: AsyncSession,
+    limit: int = 50,
+    offset: int = 0,
+    agent_id: int | None = None,
+    status: str | None = None,
+) -> tuple[list[Execution], int]:
+    from sqlalchemy import func
+
+    filters = []
+    if agent_id is not None:
+        filters.append(Execution.agent_id == agent_id)
+    if status is not None:
+        filters.append(Execution.status == status)
+
+    count_stmt = select(func.count(Execution.id))
+    stmt = select(Execution).order_by(Execution.id.desc()).limit(limit).offset(offset)
+    if filters:
+        count_stmt = count_stmt.where(*filters)
+        stmt = stmt.where(*filters)
+
+    total = int((await session.execute(count_stmt)).scalar_one())
+    items = list((await session.execute(stmt)).scalars().all())
+    return items, total
+
+
+async def list_audit_logs_paginated(
+    session: AsyncSession,
+    limit: int = 50,
+    offset: int = 0,
+) -> tuple[list[AuditLog], int]:
+    from sqlalchemy import func
+
+    total = int((await session.execute(select(func.count(AuditLog.id)))).scalar_one())
+    result = await session.execute(
+        select(AuditLog).order_by(AuditLog.id.desc()).limit(limit).offset(offset)
+    )
+    return list(result.scalars().all()), total
 
 
 async def create_audit_log(
