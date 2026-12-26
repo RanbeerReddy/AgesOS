@@ -14,6 +14,7 @@ from aegisos.config import settings
 from aegisos.llm.provider import LLMProvider
 from aegisos.memory.context import assemble_context
 from aegisos.memory.manager import MemoryManager
+from aegisos.observability.events import EventType, record_event
 from aegisos.security.policy import ExecutionContext, PermissionDeniedError
 from aegisos.tools.registry import EffectClass
 
@@ -91,6 +92,7 @@ class ReActExecutor:
 
     async def _save(
         self,
+        agent_id: int,
         execution_id: int,
         step_number: int,
         messages: list[dict[str, Any]],
@@ -117,6 +119,13 @@ class ReActExecutor:
             step_number=step_number,
             state=state,
         )
+        await record_event(
+            self._checkpoint_session_factory,
+            agent_id,
+            execution_id,
+            EventType.CHECKPOINT_CREATED,
+            {"step_number": step_number, "last_step": last_step},
+        )
 
     async def _run(
         self,
@@ -136,6 +145,14 @@ class ReActExecutor:
                     context.agent_id,
                     task_input,
                 )
+                if self._checkpoint_session_factory is not None:
+                    await record_event(
+                        self._checkpoint_session_factory,
+                        context.agent_id,
+                        context.execution_id,
+                        EventType.MEMORY_RETRIEVED,
+                        {"count": len(memories)},
+                    )
             messages: list[dict[str, Any]] = assemble_context(
                 [{"role": "user", "content": task_input}],
                 memories=memories,
@@ -144,6 +161,7 @@ class ReActExecutor:
             deadline_epoch = time.time() + self.max_duration
             step = 0
             await self._save(
+                context.agent_id,
                 context.execution_id,
                 step,
                 messages,
@@ -166,12 +184,32 @@ class ReActExecutor:
         while iterations_completed < self.max_iterations:
             bounded_messages = assemble_context(messages)
             response = await self._provider.chat(bounded_messages, tools=tools)
+            if self._checkpoint_session_factory is not None:
+                await record_event(
+                    self._checkpoint_session_factory,
+                    context.agent_id,
+                    context.execution_id,
+                    EventType.MODEL_CALLED,
+                    {
+                        "iteration": iterations_completed + 1,
+                        "has_tool_call": response.tool_call is not None,
+                    },
+                )
             if response.tool_call is None:
                 return response.content or ""
 
             if self._tool_executor is None:
                 raise RuntimeError(
                     f"Tool '{response.tool_call.name}' requested, but no tool executor is configured"
+                )
+
+            if self._checkpoint_session_factory is not None:
+                await record_event(
+                    self._checkpoint_session_factory,
+                    context.agent_id,
+                    context.execution_id,
+                    EventType.TOOL_REQUESTED,
+                    {"tool_name": response.tool_call.name},
                 )
 
             call_info = {
@@ -191,6 +229,7 @@ class ReActExecutor:
                 if effect == EffectClass.NON_IDEMPOTENT:
                     step += 1
                     await self._save(
+                        context.agent_id,
                         context.execution_id,
                         step,
                         messages,
@@ -212,13 +251,25 @@ class ReActExecutor:
                     context,
                     before_execute=_before_execute,
                 )
+                tool_ok = True
             except PermissionDeniedError:
                 observation = f"Permission denied for tool '{response.tool_call.name}'."
+                tool_ok = False
+
+            if self._checkpoint_session_factory is not None:
+                await record_event(
+                    self._checkpoint_session_factory,
+                    context.agent_id,
+                    context.execution_id,
+                    EventType.TOOL_COMPLETED,
+                    {"tool_name": response.tool_call.name, "allowed": tool_ok},
+                )
 
             messages.append({"role": "tool", "content": observation})
             iterations_completed += 1
             step += 1
             await self._save(
+                context.agent_id,
                 context.execution_id,
                 step,
                 messages,
