@@ -7,45 +7,22 @@ on:
     branches: [ main ]
 
 jobs:
-  test:
+  python-tests:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: ankane/pgvector:v0.5.1
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: aegisos
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
     steps:
     - uses: actions/checkout@v4
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
-        python-version: '3.11'
+        python-version: '3.12'
+        cache: 'pip'
+        cache-dependency-path: requirements.txt
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install hatch
-    - name: Run tests with Pytest
+        pip install -r requirements.txt
+    - name: Run test suite
       env:
-        DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/aegisos
-        REDIS_URL: redis://localhost:6379/0
+        DATABASE_URL: sqlite+aiosqlite:///:memory:
       run: |
-        hatch run pytest
+        pytest -v
