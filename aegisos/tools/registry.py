@@ -1,5 +1,6 @@
 import asyncio
 import inspect
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from enum import Enum
@@ -10,6 +11,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from aegisos.database.operations import create_audit_log
 from aegisos.database.session import async_session_factory
+from aegisos.observability.events import EventType, record_event
+from aegisos.observability.metrics import runtime_metrics
+from aegisos.runtime.limits import ResourceLimiter, resource_limiter
+from aegisos.runtime.sandbox import current_execution_id
 from aegisos.security.policy import (
     ApprovalCallback,
     ApprovalRequest,
@@ -50,11 +55,13 @@ class ToolRegistry:
         policy_engine: PolicyEngine | None = None,
         approval_callback: ApprovalCallback | None = None,
         audit_session_factory: async_sessionmaker[AsyncSession] | None = None,
+        limiter: ResourceLimiter | None = None,
     ) -> None:
         self._tools: dict[str, ToolDefinition] = {}
         self._policy_engine = policy_engine or PolicyEngine()
         self._approval_callback = approval_callback
         self._audit_session_factory = audit_session_factory or async_session_factory
+        self._limiter = limiter or resource_limiter
 
     def register(self, tool: ToolDefinition) -> None:
         if tool.name in self._tools:
@@ -172,6 +179,15 @@ class ToolRegistry:
                         reason = "Approval rejected"
 
         await self._record_audit(context, tool.name, decision, reason)
+        await record_event(
+            self._audit_session_factory,
+            context.agent_id,
+            context.execution_id,
+            EventType.POLICY_ALLOWED
+            if decision == PolicyDecision.ALLOW
+            else EventType.POLICY_DENIED,
+            {"tool_name": tool.name, "decision": decision.value, "risk_level": tool.risk_level.value},
+        )
 
         if decision != PolicyDecision.ALLOW:
             raise PermissionDeniedError(reason)
@@ -179,7 +195,14 @@ class ToolRegistry:
         if before_execute is not None:
             await before_execute(tool.effect_class)
 
-        output = tool.handler(validated)
-        if inspect.isawaitable(output):
-            output = await output
+        started = time.monotonic()
+        exec_tok = current_execution_id.set(context.execution_id)
+        try:
+            async with self._limiter.acquire_tool():
+                output = tool.handler(validated)
+                if inspect.isawaitable(output):
+                    output = await output
+        finally:
+            current_execution_id.reset(exec_tok)
+            runtime_metrics.record_duration("tool_execution", time.monotonic() - started)
         return str(output)
