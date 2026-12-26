@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from aegisos.config import settings
 from aegisos.runtime.sandbox import default_sandbox_runner
-from aegisos.security.policy import ApprovalCallback, PolicyEngine
+from aegisos.security.policy import ApprovalCallback, PolicyEngine, approval_manager
 from aegisos.tools.registry import EffectClass, RiskLevel, ToolDefinition, ToolRegistry
 
 
@@ -84,4 +84,6 @@ def create_default_registry(
     return registry
 
 
-default_tool_registry = create_default_registry()
+default_tool_registry = create_default_registry(
+    approval_callback=approval_manager.request_approval
+)
