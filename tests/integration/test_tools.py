@@ -130,6 +130,18 @@ def test_calculator_operations_and_division_by_zero(tmp_path: Path) -> None:
                 await registry.execute_tool(
                     "calculator", {"operation": "divide", "a": 10, "b": 0}, ctx
                 )
+            with pytest.raises(ValidationError, match="finite"):
+                await registry.execute_tool(
+                    "calculator",
+                    {"operation": "add", "a": float("inf"), "b": 1},
+                    ctx,
+                )
+            with pytest.raises(ValueError, match="result must be finite"):
+                await registry.execute_tool(
+                    "calculator",
+                    {"operation": "multiply", "a": 1e308, "b": 1e308},
+                    ctx,
+                )
         finally:
             await test_engine.dispose()
 

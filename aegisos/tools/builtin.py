@@ -1,6 +1,7 @@
+import math
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from aegisos.config import settings
@@ -13,6 +14,13 @@ class CalculatorArgs(BaseModel):
     operation: Literal["add", "subtract", "multiply", "divide"]
     a: float
     b: float
+
+    @field_validator("a", "b")
+    @classmethod
+    def require_finite_values(cls, value: float) -> float:
+        if not math.isfinite(value):
+            raise ValueError("Calculator operands must be finite")
+        return value
 
 
 def _calculate(args: CalculatorArgs) -> str:
@@ -29,6 +37,8 @@ def _calculate(args: CalculatorArgs) -> str:
     else:
         raise ValueError(f"Unsupported operation: {args.operation}")
 
+    if not math.isfinite(result):
+        raise ValueError("Calculator result must be finite")
     return str(int(result)) if result.is_integer() else str(result)
 
 
