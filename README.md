@@ -1,442 +1,154 @@
 # AegisOS
 
-> **An Intelligent Runtime Infrastructure for Autonomous AI Agents**
-
-AegisOS is an open-source runtime platform designed to provide the foundational infrastructure required to build reliable, secure, scalable, and stateful AI agents.
-
-Instead of building another AI agent, AegisOS provides the **runtime layer** that powers autonomous agents—similar to how operating systems provide services for traditional applications.
+**A local-first runtime infrastructure for autonomous AI agents** — combining bounded async orchestration, priority scheduling with aging, fail-closed tool authorization with persistent audit logging, hardened Docker sandboxing with a pipe-isolated C++17 process supervisor, effect-aware checkpoint/recovery, tiered SQLite + ChromaDB memory, structured observability, and an Electron desktop control center.
 
 ---
 
-## Vision
+## Implemented Architecture
 
-Modern AI agent frameworks focus primarily on prompt orchestration and workflow execution. However, production-grade autonomous agents require significantly more than prompts.
+```mermaid
+flowchart TB
+    UI["Electron Desktop Control Center\n(React + TypeScript + IPC Allowlist Proxy)"]
+    API["FastAPI Loopback Server\n(127.0.0.1:8000, Operator HMAC Auth)"]
+    Sched["SchedulerEngine\n(FIFO / Priority + Aging, Auto-Dispatcher)"]
+    Exec["ExecutionHandler & ReActExecutor\n(Scoped DB Sessions, ResourceLimiter)"]
+    Policy["ToolRegistry & PolicyEngine\n(Default-Deny, Single-Use Approval, AuditLog)"]
+    CP["CheckpointManager & RecoveryEngine\n(Effect-Aware, Manual Non-Idempotent Resolution)"]
+    Mem["MemoryManager\n(SQLite Recall + ChromaDB + Ollama /api/embed)"]
+    SB["SandboxRunner -> Docker Container\n(Non-Root, Read-Only, No Net, Drop ALL Caps)"]
+    CPP["C++17 Process Supervisor\n(fork/exec, wait4 rusage, Pipe-Isolated Metrics)"]
+    LLM["OllamaProvider (/api/chat)"]
+    DB[("SQLite (aiosqlite)\nAgents, Executions, Audit, Checkpoints, Events")]
 
-They need:
-
-- Persistent memory
-- Secure tool execution
-- Runtime scheduling
-- Failure recovery
-- Permission management
-- Context optimization
-- Observability
-- Multi-agent communication
-
-AegisOS brings these capabilities together into a unified runtime architecture inspired by operating systems.
-
----
-
-## Why AegisOS?
-
-Every AI agent today reinvents the same infrastructure.
-
-Developers repeatedly implement:
-
-- Memory systems
-- Tool wrappers
-- Retry mechanisms
-- Checkpointing
-- Permission controls
-- Logging
-- Context management
-
-AegisOS abstracts these responsibilities into reusable runtime services, allowing developers to focus on **agent intelligence instead of infrastructure**.
-
----
-
-# Architecture
-
-```
-                  Applications
- ┌─────────────────────────────────────────────┐
- │ Coding Agent                               │
- │ Research Agent                             │
- │ Customer Support Agent                     │
- │ Data Analysis Agent                        │
- │ Workflow Automation Agent                  │
- └─────────────────────────────────────────────┘
-
-                    ▲
-                    │
-
-             AegisOS Runtime
- ┌─────────────────────────────────────────────┐
- │ Agent Scheduler                             │
- │ Memory Manager                              │
- │ Context Manager                             │
- │ Tool Runtime                                │
- │ Permission Engine                           │
- │ Policy Engine                               │
- │ Checkpoint Manager                          │
- │ Recovery Engine                             │
- │ Communication Bus                           │
- │ Observability Module                        │
- └─────────────────────────────────────────────┘
-
-                    ▲
-                    │
-
-             LLM Providers
- ┌─────────────────────────────────────────────┐
- │ OpenAI │ Claude │ Gemini │ Llama │ Mistral │
- └─────────────────────────────────────────────┘
-
-                    ▲
-                    │
-
-             Infrastructure
- ┌─────────────────────────────────────────────┐
- │ Linux                                       │
- │ Docker                                      │
- │ PostgreSQL                                  │
- │ Redis                                       │
- │ Vector Database                             │
- └─────────────────────────────────────────────┘
+    UI -->|IPC Allowlist| API
+    API --> Sched --> Exec
+    API --> Exec
+    API --> CP
+    Exec --> LLM
+    Exec --> Policy
+    Exec --> CP
+    Exec --> Mem
+    Policy --> SB --> CPP
+    Exec --> DB
+    Policy --> DB
+    CP --> DB
+    Mem --> DB
 ```
 
 ---
 
-# Project Structure
+## Python vs C++ Responsibilities
 
-```text
-.
-├── aegisos/
-│   ├── config.py          # Centralized environment-backed configuration (Settings)
-│   ├── main.py            # FastAPI entrypoint, lifespan, and router registration
-│   ├── api/               # REST API routes and Pydantic request/response schemas
-│   ├── runtime/           # Runtime core: AgentRuntimeManager and lifecycle state machine
-│   ├── database/          # Persistence layer: ORM models, async session, CRUD operations
-│   └── scheduler/         # Agent Scheduler module (domain, application, infrastructure, presentation)
-├── docs/                  # Research paper and project documentation
-├── frontend/              # Reserved for future dashboard UI
-├── scripts/               # Utility scripts (seed.py placeholder)
-├── tests/
-│   ├── unit/              # Isolated unit tests (config, runtime, scheduler)
-│   └── integration/       # FastAPI and SQLite async integration tests
-├── docker-compose.yml     # Local PostgreSQL (pgvector) and Redis services
-├── pyproject.toml         # Project metadata and pytest configuration
-└── requirements.txt       # Runtime and test dependencies
+- **Python (`aegisos/`):** Asynchronous FastAPI REST API, agent lifecycle & runtime manager, `SchedulerEngine` (FIFO/priority/aging), `ExecutionHandler`, `ReActExecutor`, `ToolRegistry` & `PolicyEngine`, `ApprovalManager`, `CheckpointManager`, `RecoveryEngine`, `MemoryManager` (SQLite + ChromaDB), structured observability events/metrics, and `SandboxRunner` (Docker CLI orchestration).
+- **C++17 (`native/supervisor.cpp`):** Runs *inside* the sandbox container (compiled during multi-stage [Dockerfile.sandbox](file:///d:/pojects/AgesOS/docker/Dockerfile.sandbox)). Uses `fork()`/`exec()` without a shell, isolates child stdout/stderr over pipes (`child: ` prefix to prevent metric spoofing), captures child CPU user/sys time and peak RSS via `wait4()`, measures monotonic wall time, and forwards termination signals.
+- **Desktop (`desktop/`):** Electron 33 + React 18 + TypeScript + Vite 6 + Tailwind 3 + TanStack Query + Recharts. Automatically detects/verifies (via `/health` header + HMAC nonce challenge) or starts/stops the loopback FastAPI backend, keeping operator credentials strictly inside the main process.
+
+---
+
+## Actual Implemented Status (Blocks 1–18)
+
+| Subsystem | Status | Key Modules |
+| :--- | :--- | :--- |
+| Config & FastAPI Server | Implemented | [config.py](file:///d:/pojects/AgesOS/aegisos/config.py), [main.py](file:///d:/pojects/AgesOS/aegisos/main.py), [routes.py](file:///d:/pojects/AgesOS/aegisos/api/routes.py) |
+| Async SQLite Persistence | Implemented | [models.py](file:///d:/pojects/AgesOS/aegisos/database/models.py), [session.py](file:///d:/pojects/AgesOS/aegisos/database/session.py), [operations.py](file:///d:/pojects/AgesOS/aegisos/database/operations.py) |
+| Runtime & Lifecycle Manager | Implemented | [manager.py](file:///d:/pojects/AgesOS/aegisos/runtime/manager.py), [lifecycle.py](file:///d:/pojects/AgesOS/aegisos/runtime/lifecycle.py), [limits.py](file:///d:/pojects/AgesOS/aegisos/runtime/limits.py) |
+| Execution & ReAct Loop | Implemented | [execution.py](file:///d:/pojects/AgesOS/aegisos/runtime/execution.py), [react.py](file:///d:/pojects/AgesOS/aegisos/runtime/react.py), [provider.py](file:///d:/pojects/AgesOS/aegisos/llm/provider.py) |
+| Tool Registry, Policy & Approvals | Implemented | [registry.py](file:///d:/pojects/AgesOS/aegisos/tools/registry.py), [builtin.py](file:///d:/pojects/AgesOS/aegisos/tools/builtin.py), [policy.py](file:///d:/pojects/AgesOS/aegisos/security/policy.py) |
+| Docker Sandbox & C++ Supervisor | Implemented | [sandbox.py](file:///d:/pojects/AgesOS/aegisos/runtime/sandbox.py), [supervisor.cpp](file:///d:/pojects/AgesOS/native/supervisor.cpp), [Dockerfile.sandbox](file:///d:/pojects/AgesOS/docker/Dockerfile.sandbox) |
+| Checkpointing & Crash Recovery | Implemented | [checkpoint/manager.py](file:///d:/pojects/AgesOS/aegisos/checkpoint/manager.py), [recovery/engine.py](file:///d:/pojects/AgesOS/aegisos/recovery/engine.py) |
+| Tiered Memory (SQLite + ChromaDB) | Implemented | [memory/manager.py](file:///d:/pojects/AgesOS/aegisos/memory/manager.py), [archival.py](file:///d:/pojects/AgesOS/aegisos/memory/archival.py), [context.py](file:///d:/pojects/AgesOS/aegisos/memory/context.py) |
+| Scheduler (FIFO / Priority + Aging) | Implemented | [aegisos/scheduler/](file:///d:/pojects/AgesOS/aegisos/scheduler/) |
+| Observability & Events | Implemented | [events.py](file:///d:/pojects/AgesOS/aegisos/observability/events.py), [metrics.py](file:///d:/pojects/AgesOS/aegisos/observability/metrics.py) |
+| Electron Control Center | Implemented | [desktop/](file:///d:/pojects/AgesOS/desktop/) (Overview, Agents, Executions, Approvals, Scheduler, Observability, Settings) |
+| Invariant Verification & Benchmarks | Implemented | [test_block17_invariants.py](file:///d:/pojects/AgesOS/tests/integration/test_block17_invariants.py), [benchmarks/](file:///d:/pojects/AgesOS/benchmarks/) |
+
+*Single-process local runtime. PostgreSQL/Redis in `docker-compose.yml` are reserved for future distributed work.*
+
+---
+
+## Setup & Usage (Windows)
+
+### 1. Python backend environment
+```powershell
+python -m venv .venv
+.\.venv\Scripts\pip install -r requirements.txt
+Copy-Item .env.example .env
 ```
 
-### Runtime Module Status
-
-- **Implemented:** Runtime Core (`aegisos/runtime/`), Agent Scheduler (`aegisos/scheduler/` — note: HTTP router is not yet mounted in `aegisos/main.py`).
-- **Not yet implemented:** Memory Manager, Permission Engine, Context Manager, Tool Runtime, Checkpoint Manager, Recovery Engine, Planner, Observability Module, Policy Engine, Communication Bus.
-
-### Starting the Application
-
-```bash
-uvicorn aegisos.main:app --reload
+### 2. Docker sandbox image (optional; required for `execute_python`)
+```powershell
+docker build -f docker/Dockerfile.sandbox -t aegisos-sandbox:latest .
 ```
 
-Health check: `GET /health`
+### 3. Ollama local models
+```powershell
+ollama pull qwen3:0.6b
+ollama pull nomic-embed-text
+```
+Configure `OLLAMA_MODEL=qwen3:0.6b` and `OLLAMA_EMBED_MODEL=nomic-embed-text` in `.env` (default `agent_tool_permissions` remains `{}` / default-deny; grant tools explicitly only when intended).
+
+### 4. Start Backend (manual) or Desktop Control Center (automatic backend lifecycle)
+```powershell
+# Manual API server (loopback only)
+.\.venv\Scripts\python.exe -m uvicorn aegisos.main:app --host 127.0.0.1 --port 8000
+
+# Desktop Control Center (auto-starts backend if not already running)
+npm install --prefix desktop
+npm start --prefix desktop
+```
 
 ---
 
-# Core Components
+## Key REST Endpoints
 
-## Agent Scheduler
-
-Coordinates multiple AI agents and manages execution.
-
-Features:
-
-- Concurrent execution
-- Priority scheduling
-- Task queues
-- Resource allocation
-- Agent lifecycle management
+- **Health & Identity:** `GET /health` (`X-AegisOS-Service: aegisos`), `GET /system/identity?nonce=...`
+- **Agents & Lifecycle:** `POST /agents`, `GET /agents`, `GET /agents/{id}`, `POST /agents/{id}/{start|pause|resume|stop}`
+- **Executions:** `POST /agents/{id}/executions` (scheduled, priority `0–3`), `POST /agents/{id}/execute` (direct), `GET /executions` (paginated, filterable), `GET /executions/{id}`, `GET /executions/{id}/events`, `POST /executions/{id}/cancel`, `POST /executions/{id}/recover`
+- **Observability & System:** `GET /system/runtimes`, `GET /system/scheduler`, `GET /system/metrics`, `GET /system/audit`, `GET /system/config`
+- **Operator-Protected (`X-Operator-Token`):** `GET /approvals`, `POST /approvals/{request_id}/{approve|reject}`, `POST /executions/{id}/resolve`
 
 ---
 
-## Memory Manager
+## Testing & Benchmarks
 
-Hierarchical memory system inspired by cognitive architectures.
+```powershell
+# Full Python suite (104 tests including live Docker isolation)
+.\.venv\Scripts\pytest.exe tests/ -v
 
-Memory Types
+# Desktop typecheck + production build
+npm run build --prefix desktop
 
-- Working Memory
-- Short-Term Memory
-- Episodic Memory
-- Semantic Memory
-- Long-Term Memory
-
-Capabilities
-
-- Context retrieval
-- Memory persistence
-- Vector search
-- Memory compression
-- Knowledge organization
+# Reproducible benchmarks (--quick for smoke test, --full for research dataset + PNG/SVG figures)
+.\.venv\Scripts\python.exe -m benchmarks.run --quick
+.\.venv\Scripts\python.exe -m benchmarks.run --full
+```
 
 ---
 
-## Tool Runtime
+## Block 18 Benchmark Summary (`full` mode, seed `42`)
 
-Provides secure execution of external tools.
+Measured on Windows 11, Intel i5-12450H (12 logical cores), 16 GB RAM, RTX 3050 Laptop GPU, Docker `29.10.2`, Ollama `0.22.0` (`qwen3:0.6b`, `nomic-embed-text:latest`). Full data, CIs, and 12 PNG/SVG figure pairs are in [progress/benchmarks/benchmark_report.md](file:///d:/pojects/AgesOS/progress/benchmarks/benchmark_report.md).
 
-Supports:
-
-- Plugin architecture
-- Tool registration
-- Retry logic
-- Timeouts
-- Sandboxed execution
-- Output validation
-
----
-
-## Permission Engine
-
-Controls runtime access to external resources.
-
-Permissions include:
-
-- File System
-- Internet
-- Terminal
-- Database
-- Docker
-- APIs
-- Python Execution
-
-Every tool request is validated before execution.
+- **E1 Runtime Overhead (`B0` Bare ReAct vs `B3` AegisOS, n=30):** 1-step `0.13 ms` → `298.76 ms`; 3-step/4 KB `62.15 ms` → `619.79 ms` (Holm `p = 0.0`), dominated by synchronous SQLite durability writes.
+- **E2 Scheduling & Concurrency:** `max_llm_seen == 2` across all 30 runs (limit never exceeded). Under 16-agent mixed priority, `PRIORITY_NO_AGING` dropped Jain's fairness to `0.9644`, while `PRIORITY_AGING` and `FIFO` maintained `1.0000`.
+- **E3 Policy Enforcement (29 labeled cases):** `100%` allow rate (Wilson 95% CI `[0.646, 1.000]`), `100%` unauthorized block rate (`[0.851, 1.000]`), `0.0` false-permit / false-deny; pure policy eval median **`0.0298 ms`**.
+- **E4 Checkpointing & Recovery (step 3 of 4):** Restart median **`535.01 ms`** (3 repeated steps) vs resume median **`203.88 ms`** (0 repeated steps, **2.62× faster**); checkpoint write **`16.66 ms`**, size **`651 B`**; uncertain non-idempotent ops require manual resolution (`0` duplicate side effects).
+- **E5 Memory Retrieval (live `nomic-embed-text:latest` + ChromaDB, up to 1,000 records):** Recency-only scored `0.000` MRR on early paraphrased queries; `semantic_chroma` & `combined_tiered` achieved **Hit@1 = `0.8333`**, **Hit@5 = `1.0000`**, **MRR = `0.9167`**, **`0` cross-agent leaks**, ~`400 ms` median total latency (embedding-dominated).
+- **E6 Docker Sandbox + C++ Supervisor (n=20):** Median end-to-end wall latency **`844.0 ms`** (`p95: 924.35 ms`), child CPU **`36.51 ms`**, peak RSS **`9,472 KB`**, timeout enforced, `0` orphan containers.
+- **E7 Ablation (`A0`–`A5`, n=30):** `A0` `0.09 ms` → `A1` `55.92 ms` → `A2` `76.47 ms` → `A3 (mock)` `81.52 ms` → `A4` `152.60 ms` → `A5` `200.42 ms`.
+- **Live LLM (`qwen3:0.6b`, temperature `0`):** Completed real calculator tool call in **`11,380.43 ms`** with verified event trace (`TOOL_REQUESTED` → `POLICY_ALLOWED` → `TOOL_COMPLETED` → `EXECUTION_COMPLETED`).
 
 ---
 
-## Context Manager
-
-Optimizes context windows for LLMs.
-
-Responsibilities:
-
-- Context compression
-- Prompt optimization
-- Token budgeting
-- Relevant memory retrieval
-- Context ranking
-
----
-
-## Checkpoint Manager
-
-Creates execution snapshots.
-
-Stores:
-
-- Planner state
-- Memory state
-- Tool outputs
-- Conversation history
-- Current execution step
-
-Supports:
-
-- Resume after failure
-- Rollback
-- Version history
-
----
-
-## Recovery Engine
-
-Automatically restores failed executions.
-
-Capabilities:
-
-- Failure detection
-- Retry policies
-- State restoration
-- Recovery workflows
-
----
-
-## Policy Engine
-
-Applies runtime policies.
-
-Examples:
-
-- Disable Internet
-- Restrict tools
-- Token budgets
-- Time limits
-- Cost limits
-- Memory limits
-
----
-
-## Communication Bus
-
-Enables collaboration between agents.
-
-Supports:
-
-- Event publishing
-- Task delegation
-- Shared memory
-- Inter-agent messaging
-
----
-
-## Observability
-
-Provides runtime monitoring and debugging.
-
-Metrics include:
-
-- Token usage
-- Tool execution
-- Memory operations
-- Planner decisions
-- Runtime latency
-- Agent health
-- Cost analysis
-
----
-
-# Technology Stack
-
-## Backend
-
-- Python
-- FastAPI
-- PostgreSQL
-- Redis
-
-## AI
-
-- LangGraph
-- LangChain
-- OpenAI SDK
-- HuggingFace
-- Sentence Transformers
-
-## Infrastructure
-
-- Docker
-- Docker Compose
-- Kubernetes (Future)
-
-## Monitoring
-
-- Prometheus
-- Grafana
-
-## Vector Database
-
-- Qdrant / pgvector
-
-## Frontend
-
-- React
-- TypeScript
-- TailwindCSS
-
----
-
-# Demonstration Applications
-
-AegisOS is designed to support many different autonomous systems.
-
-Examples include:
-
-- AI Coding Assistant
-- Research Assistant
-- Customer Support Agent
-- Workflow Automation
-- Data Analysis Agent
-
-Each application shares the same runtime infrastructure while implementing different business logic.
-
----
-
-# Research Goals
-
-AegisOS explores several systems-oriented research problems:
-
-- Runtime architecture for autonomous AI agents
-- Hierarchical memory management
-- Runtime permission enforcement
-- Checkpoint-based recovery
-- Adaptive scheduling
-- Multi-agent coordination
-- Unified observability
-
----
-
-# Roadmap
-
-## Phase 1
-
-- [ ] Runtime Core
-- [ ] Agent Scheduler
-- [ ] Tool Runtime
-- [ ] Plugin System
-
-## Phase 2
-
-- [ ] Memory Manager
-- [ ] Context Manager
-- [ ] Permission Engine
-- [ ] Policy Engine
-
-## Phase 3
-
-- [ ] Checkpoint Manager
-- [ ] Recovery Engine
-- [ ] Observability Dashboard
-
-## Phase 4
-
-- [ ] Multi-Agent Communication
-- [ ] Distributed Runtime
-- [ ] Benchmark Suite
-
----
-
-# Future Vision
-
-AegisOS aims to evolve into a complete operating environment for autonomous AI systems.
-
-Future directions include:
-
-- Distributed multi-node execution
-- Federated agent collaboration
-- Reinforcement-learning-based scheduling
-- Adaptive memory optimization
-- Secure confidential computing
-- Edge deployment
-- Agent plugin marketplace
-- Agent-as-a-Service platform
-
----
-
-# Contributing
-
-Contributions are welcome.
-
-Whether you're interested in runtime systems, distributed computing, AI infrastructure, memory architectures, or developer tooling, we'd love your help.
-
-Please open an issue before making significant changes.
-
----
-
-# License
+## Known Limitations & Research Paper
+
+- Single-process local runtime; no distributed locks or automatic crash recovery on startup.
+- Abrupt process termination or DB outage during finalization requires explicit `recover`/`resolve`.
+- Optional baselines `B1` (LangGraph) and `B2` (AIOS) are not installed and were not fabricated.
+- Graphical Electron screenshots at `1366x768` / `1920x1080` remain untested in headless CI sessions.
+- `desktop/` carries 2 upstream high-severity advisories (`electron 33.4.11` / `extract-zip 2.0.1`), requiring a major Electron upgrade to `45.8.2`.
+- Original research paper PDF at [docs/research/AgesOS_paper.pdf](file:///d:/pojects/AgesOS/docs/research/AgesOS_paper.pdf) is preserved untouched. Block 17 verification details live in [progress/block_17_verification.md](file:///d:/pojects/AgesOS/progress/block_17_verification.md).
+
+## License
 
 MIT License
-
----
-
-# Inspiration
-
-Traditional software has operating systems.
-
-Containers have Docker.
-
-Distributed applications have Kubernetes.
-
-**Autonomous AI Agents deserve their own runtime.**
-
-**That's what AegisOS is building.**
