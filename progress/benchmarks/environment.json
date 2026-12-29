@@ -1,0 +1,39 @@
+{
+  "timestamp_utc": "2026-12-25T13:43:01.545132+00:00",
+  "mode": "full",
+  "seed": 42,
+  "os": "Windows-11-10.0.26300-SP0",
+  "cpu_model": "12th Gen Intel(R) Core(TM) i5-12450H",
+  "logical_cores": 12,
+  "total_ram_mb": 16052,
+  "gpus": [
+    "NVIDIA GeForce RTX 3050 Laptop GPU",
+    "Intel(R) UHD Graphics"
+  ],
+  "python_version": "3.12.13",
+  "docker_version": "Docker version 29.10.2, build 57d3ebd",
+  "ollama_version": "ollama version is 0.22.0",
+  "ollama_models": [
+    "qwen3:0.6b",
+    "nomic-embed-text:latest",
+    "llama3:latest",
+    "kimi-k2.6:cloud",
+    "llama3.1:8b"
+  ],
+  "git_commit": "5b2472e752008d6df2e9c02ea5d60ddf0bc490da",
+  "dependencies": {
+    "fastapi": "0.168.3",
+    "uvicorn": "0.58.0",
+    "sqlalchemy": "2.1.10",
+    "aiosqlite": "0.22.1",
+    "pydantic": "2.14.4",
+    "httpx": "0.29.0",
+    "chromadb": "1.5.9",
+    "numpy": "2.5.5",
+    "pytest": "9.2.0"
+  },
+  "optional_baselines": {
+    "B1_langgraph": "unavailable (langgraph not installed)",
+    "B2_aios": "unavailable (aios not installed)"
+  }
+}
