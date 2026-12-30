@@ -174,3 +174,29 @@ def test_execution_enqueues_linked_scheduler_task(client: TestClient) -> None:
     assert cancel_resp.status_code == 200
     assert cancel_resp.json()["status"] == "CANCELLED"
     assert client.get("/scheduler/stats").json()["queue_depth"] == 0
+
+
+def test_delete_agent_lifecycle_and_cascade(client: TestClient) -> None:
+    assert client.delete("/agents/9999").status_code == 404
+
+    agent = client.post("/agents", json={"name": "deletable"}).json()
+    agent_id = agent["id"]
+
+    # Running agent cannot be deleted until stopped.
+    assert client.post(f"/agents/{agent_id}/start").status_code == 200
+    conflict_resp = client.delete(f"/agents/{agent_id}")
+    assert conflict_resp.status_code == 409
+
+    # Create a linked execution, stop the agent, then delete it.
+    ex_resp = client.post(
+        f"/agents/{agent_id}/executions", json={"task_input": "before delete"}
+    )
+    assert ex_resp.status_code == 201
+    ex_id = ex_resp.json()["id"]
+
+    assert client.post(f"/agents/{agent_id}/stop").status_code == 200
+    del_resp = client.delete(f"/agents/{agent_id}")
+    assert del_resp.status_code == 204
+
+    assert client.get(f"/agents/{agent_id}").status_code == 404
+    assert client.get(f"/executions/{ex_id}").status_code == 404

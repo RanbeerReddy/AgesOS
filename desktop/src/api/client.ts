@@ -233,6 +233,7 @@ export const api = {
   listAgents: () => request<Agent[]>("GET", "/agents"),
   createAgent: (payload: { name: string; description?: string }) =>
     request<Agent>("POST", "/agents", payload),
+  deleteAgent: (agentId: number) => request<void>("DELETE", `/agents/${agentId}`),
   lifecycleAction: (agentId: number, action: "start" | "pause" | "resume" | "stop") =>
     request<Agent>("POST", `/agents/${agentId}/${action}`),
   listAgentExecutions: (agentId: number) =>

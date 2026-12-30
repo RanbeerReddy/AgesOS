@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
+import logging
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from aegisos.api.schemas import (
@@ -23,6 +24,7 @@ from aegisos.database.models import ExecutionStatus
 from aegisos.database.operations import (
     create_agent,
     create_execution,
+    delete_agent,
     get_agent,
     get_execution,
     list_agents,
@@ -81,6 +83,7 @@ from aegisos.security.policy import (
     verify_operator_token,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -120,6 +123,26 @@ async def get_agent_endpoint(
     if agent is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Agent not found")
     return AgentResponse.model_validate(agent)
+
+
+@router.delete("/agents/{agent_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_agent_endpoint(
+    agent_id: int,
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """Delete a stopped or created agent and its execution history."""
+    agent = await get_agent(session, agent_id)
+    if agent is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Agent not found")
+    if agent.status in {"initializing", "running", "paused"}:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot delete agent in '{agent.status}' state; stop it first",
+        )
+    await runtime_manager.remove_runtime(agent_id)
+    await delete_agent(session, agent_id)
+    logger.info("Deleted agent_id=%s name=%s", agent_id, agent.name)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(

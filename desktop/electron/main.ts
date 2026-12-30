@@ -15,6 +15,7 @@ const ALLOWED_ROUTES: Array<{ method: string; pattern: RegExp; operator?: boolea
   { method: "GET", pattern: /^\/agents$/ },
   { method: "POST", pattern: /^\/agents$/ },
   { method: "GET", pattern: /^\/agents\/\d+$/ },
+  { method: "DELETE", pattern: /^\/agents\/\d+$/ },
   { method: "POST", pattern: /^\/agents\/\d+\/(start|pause|resume|stop)$/ },
   { method: "GET", pattern: /^\/agents\/\d+\/executions$/ },
   { method: "POST", pattern: /^\/agents\/\d+\/(executions|execute)$/ },

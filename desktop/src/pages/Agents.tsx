@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pause, Play, Plus, RotateCcw, Square } from "lucide-react";
+import { Pause, Play, Plus, RotateCcw, Square, Trash2 } from "lucide-react";
 import { Agent, api, ApiError, formatTime } from "../api/client";
 import {
   Button,
@@ -25,6 +25,7 @@ export function AgentsPage({
 }) {
   const qc = useQueryClient();
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
   const agentsQ = useQuery({
     queryKey: ["agents"],
@@ -52,6 +53,25 @@ export function AgentsPage({
     },
     onError: (err) => {
       notify("error", err instanceof ApiError ? err.message : "Lifecycle action failed");
+    },
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: (id: number) => api.deleteAgent(id),
+    onSuccess: (_, deletedId) => {
+      setConfirmDeleteId(null);
+      if (selectedId === deletedId) {
+        setSelectedId(null);
+      }
+      notify("success", `Agent #${deletedId} deleted`);
+      void qc.invalidateQueries({ queryKey: ["agents"] });
+      void qc.invalidateQueries({ queryKey: ["metrics"] });
+      void qc.invalidateQueries({ queryKey: ["runtimes"] });
+      void qc.invalidateQueries({ queryKey: ["executions"] });
+    },
+    onError: (err) => {
+      setConfirmDeleteId(null);
+      notify("error", err instanceof ApiError ? err.message : "Failed to delete agent");
     },
   });
 
@@ -169,6 +189,37 @@ export function AgentsPage({
                     <Square className="h-3.5 w-3.5" />
                     Stop
                   </Button>
+                  {confirmDeleteId === selected.id ? (
+                    <>
+                      <Button
+                        variant="danger"
+                        disabled={deleteMut.isPending}
+                        onClick={() => deleteMut.mutate(selected.id)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Confirm Delete
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        disabled={deleteMut.isPending}
+                        onClick={() => setConfirmDeleteId(null)}
+                      >
+                        Cancel
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      variant="danger"
+                      disabled={
+                        deleteMut.isPending ||
+                        ["initializing", "running", "paused"].includes(selected.status)
+                      }
+                      onClick={() => setConfirmDeleteId(selected.id)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Delete
+                    </Button>
+                  )}
                 </div>
               </div>
 

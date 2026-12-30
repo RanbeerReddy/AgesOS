@@ -1,9 +1,9 @@
 """Async CRUD database operations for agents and executions."""
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from aegisos.database.models import Agent, AuditLog, Execution
+from aegisos.database.models import Agent, AuditLog, Checkpoint, Execution
 
 
 async def create_agent(
@@ -26,6 +26,22 @@ async def get_agent(session: AsyncSession, agent_id: int) -> Agent | None:
 async def list_agents(session: AsyncSession) -> list[Agent]:
     result = await session.execute(select(Agent).order_by(Agent.id))
     return list(result.scalars().all())
+
+
+async def delete_agent(session: AsyncSession, agent_id: int) -> bool:
+    """Delete an agent and its dependent executions and checkpoints."""
+    agent = await get_agent(session, agent_id)
+    if agent is None:
+        return False
+
+    exec_ids_stmt = select(Execution.id).where(Execution.agent_id == agent_id)
+    await session.execute(
+        delete(Checkpoint).where(Checkpoint.execution_id.in_(exec_ids_stmt))
+    )
+    await session.execute(delete(Execution).where(Execution.agent_id == agent_id))
+    await session.delete(agent)
+    await session.commit()
+    return True
 
 
 async def create_execution(
