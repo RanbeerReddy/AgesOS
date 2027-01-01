@@ -24,9 +24,9 @@ class TokenUsage:
 class LLMResponse:
     content: str | None = None
     tool_call: ToolCall | None = None
-    usage: TokenUsage | None = None
-    model: str | None = None
-    provider: str | None = None
+    usage: TokenUsage | None = field(default=None, compare=False)
+    model: str | None = field(default=None, compare=False)
+    provider: str | None = field(default=None, compare=False)
 
 
 @dataclass

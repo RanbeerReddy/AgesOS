@@ -11,3 +11,4 @@
 | Phase 4 | `2f6ceca` | `feat(native): add secure Windows filesystem operations` | `ctest`: 11/11 passed (`test_filesystem.cpp`) |
 | Phase 5 | `03cd23e` | `feat(native): implement Windows process management with Job Objects` | `ctest`: 14/14 passed (`test_process.cpp`) |
 | Phase 6 | `3530ac8` | `feat(security): integrate capability-based permissions across C++ and Python` | `ctest`: 17/17 passed; `pytest`: 3/3 passed (`test_capabilities.py`, `test_native_ipc.py`) |
+| Phase 7 | `66c6326` | `feat(ai): add NVIDIA NIM provider and DPAPI secret store` | `pytest`: 2/2 passed (`test_nim_provider.py`) |
