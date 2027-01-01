@@ -14,3 +14,4 @@
 | Phase 7 | `66c6326` | `feat(ai): add NVIDIA NIM provider and DPAPI secret store` | `pytest`: 2/2 passed (`test_nim_provider.py`) |
 | Phase 8 | `61be3db` | `feat(ai): extend local Ollama provider with streaming, tags, pull, and health checks` | `pytest`: 7/7 passed (`test_ollama_provider.py`, `test_llm_react.py`) |
 | Phase 9 | `c83cf79` | `feat(ai): implement unified ProviderManager, ModelRouter, and ReAct integration` | `pytest`: 9/9 passed (`test_model_router.py`, `test_execution.py`) |
+| Phase 10 | `6d1a709` | `feat(native): add Windows 11 system monitoring service` | `ctest`: 18/18 passed (`test_system_monitor.cpp`) |

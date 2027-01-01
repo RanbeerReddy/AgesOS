@@ -43,6 +43,7 @@ add_library(aegisos_native_core STATIC
     src/process/process_service.cpp
     src/security/capability_validator.cpp
     src/system/system_monitor.cpp
+    src/desktop/desktop_service.cpp
 )
 
 target_include_directories(aegisos_native_core
@@ -57,7 +58,7 @@ target_link_libraries(aegisos_native_core
 )
 
 if(WIN32)
-    target_link_libraries(aegisos_native_core PUBLIC advapi32 user32 psapi iphlpapi ws2_32)
+    target_link_libraries(aegisos_native_core PUBLIC advapi32 user32 gdi32 psapi iphlpapi ws2_32)
 endif()
 
 add_executable(aegisos_native
@@ -78,6 +79,7 @@ add_executable(aegisos_native_tests
     tests/test_process.cpp
     tests/test_security.cpp
     tests/test_system_monitor.cpp
+    tests/test_desktop.cpp
 )
 
 target_link_libraries(aegisos_native_tests
