@@ -23,7 +23,7 @@ jobs:
         pip install -r requirements.txt
     - name: Run test suite
       env:
-        DATABASE_URL: sqlite+aiosqlite:///:memory:
+        DATABASE_URL: "sqlite+aiosqlite:///:memory:"
       run: |
         pytest -v
 
