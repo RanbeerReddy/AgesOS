@@ -41,6 +41,7 @@ add_library(aegisos_native_core STATIC
     src/ipc/pipe_server.cpp
     src/filesystem/filesystem_service.cpp
     src/process/process_service.cpp
+    src/security/capability_validator.cpp
 )
 
 target_include_directories(aegisos_native_core
@@ -74,6 +75,7 @@ add_executable(aegisos_native_tests
     tests/test_ipc.cpp
     tests/test_filesystem.cpp
     tests/test_process.cpp
+    tests/test_security.cpp
 )
 
 target_link_libraries(aegisos_native_tests

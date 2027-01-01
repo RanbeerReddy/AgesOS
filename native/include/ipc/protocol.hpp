@@ -40,15 +40,18 @@ struct IpcResponse {
 
 using OperationHandler = std::function<core::Result<nlohmann::json>(
     const IpcRequest& req, const core::CancellationToken& cancel)>;
+using AuthorizationHook = std::function<core::Result<void>(const IpcRequest& req)>;
 
 class OperationDispatcher {
 public:
+    void set_authorizer(AuthorizationHook hook);
     void register_handler(const std::string& operation, OperationHandler handler);
     [[nodiscard]] bool has_handler(const std::string& operation) const;
     [[nodiscard]] IpcResponse dispatch(const IpcRequest& req,
                                        const core::CancellationToken& cancel) const;
 
 private:
+    AuthorizationHook authorizer_;
     std::unordered_map<std::string, OperationHandler> handlers_;
 };
 

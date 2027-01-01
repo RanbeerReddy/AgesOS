@@ -106,6 +106,10 @@ IpcResponse IpcResponse::fail(std::string request_id, core::RuntimeError err) {
     return resp;
 }
 
+void OperationDispatcher::set_authorizer(AuthorizationHook hook) {
+    authorizer_ = std::move(hook);
+}
+
 void OperationDispatcher::register_handler(const std::string& operation,
                                            OperationHandler handler) {
     handlers_[operation] = std::move(handler);
@@ -131,6 +135,13 @@ IpcResponse OperationDispatcher::dispatch(const IpcRequest& req,
                 core::ErrorCode::ServiceNotFound,
                 "Unknown operation: " + req.operation,
                 {}});
+    }
+
+    if (authorizer_) {
+        auto auth = authorizer_(req);
+        if (auth.is_err()) {
+            return IpcResponse::fail(req.request_id, auth.error());
+        }
     }
 
     try {

@@ -5,6 +5,7 @@
 #include "ipc/pipe_server.hpp"
 #include "ipc/protocol.hpp"
 #include "process/process_service.hpp"
+#include "security/capability_validator.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -55,6 +56,24 @@ int main(int argc, char* argv[]) {
 
     aegisos::core::NativeRuntime runtime(config);
     auto dispatcher = std::make_shared<aegisos::ipc::OperationDispatcher>();
+    auto capability_validator = std::make_shared<aegisos::security::CapabilityValidator>(true);
+    dispatcher->set_authorizer([capability_validator](const aegisos::ipc::IpcRequest& req) {
+        return capability_validator->authorize(req);
+    });
+    dispatcher->register_handler(
+        "security.revoke_grant",
+        [capability_validator](const aegisos::ipc::IpcRequest& req, const aegisos::core::CancellationToken&) {
+            const std::string grant_id = req.arguments.value("grant_id", std::string{});
+            if (grant_id.empty()) {
+                return aegisos::core::Result<nlohmann::json>::err(
+                    aegisos::core::ErrorCode::InvalidArgument, "grant_id is required");
+            }
+            capability_validator->revoke_grant(grant_id);
+            return aegisos::core::Result<nlohmann::json>::ok({
+                {"grant_id", grant_id},
+                {"revoked", true}
+            });
+        });
 
     aegisos::ipc::PipeServerConfig pipe_cfg;
     pipe_cfg.pipe_name = config.pipe_name;

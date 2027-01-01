@@ -5,18 +5,20 @@
 **Baseline Tests:** `127 passed, 1 skipped` (`pytest tests/ -v`)
 
 ## Current Phase
-- **Phase 5 — C++ Process Management** (In Progress)
+- **Phase 6 — Capability-Based Security Integration** (In Progress)
 
 ## Completed Functionalities
 - **Phase 1 — Repository Audit:** Inspected repository structure, Git state, toolchain (`CMake 4.5.2`, MSVC `14.44.35207`, Python `3.13.14` `.venv`, Node `v22.20.0`, Ollama `0.40.26`), and ran baseline test suite (`127 passed, 1 skipped`).
 - **Phase 2 — C++20 Native Runtime Foundation (`1a5f2b5`):** Implemented `CMakeLists.txt`, `RuntimeConfig`, `Logger` (`spdlog`), `Result<T>`/`RuntimeError`, `CancellationSource`/`CancellationToken`, `INativeService`, `NativeRuntime` with service isolation and reverse-order shutdown, and 7/7 passing GoogleTest unit tests.
 - **Phase 3 — Python ↔ C++ Named Pipe IPC (`166eeb2`):** Implemented versioned length-prefixed JSON protocol, Windows Named Pipe server with restrictive DACL, constant-time token auth, request-id deduplication, cancellation, Python `NamedPipeClient`/`NativeGateway`, 9/9 C++ tests, and `test_native_ipc.py` passing.
 - **Phase 4 — C++ Secure Filesystem Operations (`2f6ceca`):** Implemented `PathValidator` (canonical paths, traversal prevention, reparse-point/junction blocking, approved-root containment) and `FilesystemService` (list, read, create, write, copy, move, rename, delete with approval, search, metadata), 11/11 C++ tests passing.
+- **Phase 5 — C++ Process Management (`03cd23e`):** Implemented `ProcessService` (`process.list`, `process.details`, `process.launch` with Windows Job Objects & pipe capture, `process.terminate` with protected-process guard), 14/14 C++ tests passing.
 
 ## Remaining Phases
 - [x] Phase 2: C++20 Native Runtime Foundation
 - [x] Phase 3: Python ↔ C++ Named Pipe IPC
 - [x] Phase 4: C++ Secure Filesystem Operations
+- [x] Phase 5: C++ Process Management
 - [ ] Phase 3: Python ↔ C++ Named Pipe IPC
 - [ ] Phase 4: C++ Filesystem Operations
 - [ ] Phase 5: C++ Process Management
