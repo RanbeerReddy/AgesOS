@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 
 from fastapi import FastAPI, HTTPException, Query, Response, status
 
+from aegisos.api.extended_routes import extended_router
 from aegisos.api.routes import router
 from aegisos.config import settings
 from aegisos.database.models import ExecutionStatus
@@ -121,6 +122,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 app = FastAPI(title=settings.app_name, debug=settings.debug, lifespan=lifespan)
 app.include_router(router)
+app.include_router(extended_router)
 app.include_router(scheduler_router)
 
 

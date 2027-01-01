@@ -116,6 +116,90 @@ export interface PendingApproval {
   status: string;
 }
 
+export interface ProviderHealthInfo {
+  provider: string;
+  healthy: boolean;
+  configured: boolean;
+  message: string;
+  endpoint: string;
+  active_model: string | null;
+  latency_ms: number | null;
+  active: boolean;
+}
+
+export interface RecommendedLocalModel {
+  id: string;
+  approx_ram_gb: number;
+  cpu_friendly: boolean;
+  role: string;
+  fits_host_ram: boolean;
+}
+
+export interface AIProvidersResponse {
+  active_provider: string;
+  privacy_local_only: boolean;
+  auto_fallback: boolean;
+  providers: ProviderHealthInfo[];
+  recommended_local_models: RecommendedLocalModel[];
+}
+
+export interface ProviderModelInfo {
+  id: string;
+  provider: string;
+  size_bytes: number | null;
+  parameter_size: string | null;
+  recommended_ram_gb: number | null;
+  capabilities: {
+    supports_streaming: boolean;
+    supports_tools: boolean;
+    context_window: number;
+    local_only: boolean;
+  };
+}
+
+export interface NativeHealthResponse {
+  connected: boolean;
+  pipe_name: string;
+  latency_ms?: number;
+  runtime_state?: string;
+  services?: Array<{ name: string; state: string; healthy: boolean; message: string }>;
+  error?: string;
+}
+
+export interface NativeSystemResponse {
+  connected: boolean;
+  metrics?: {
+    cpu_percent: number;
+    memory: { total_bytes: number; available_bytes: number; used_bytes: number; used_percent: number };
+    disks: Array<{ drive: string; total_bytes: number; free_bytes: number; used_bytes: number }>;
+    battery: { present: boolean; ac_online?: boolean; percent?: number };
+    network_adapters: Array<{ name: string; up: boolean }>;
+  };
+  info?: { os: string; hostname: string; architecture: string; logical_processors: number };
+  error?: string;
+}
+
+export interface NativeProcessInfo {
+  pid: number;
+  parent_pid: number;
+  name: string;
+  threads: number;
+}
+
+export interface CapabilityGrantInfo {
+  grant_id: string;
+  agent_id: number;
+  capabilities: string[];
+  allowed_paths: string[];
+  single_use: boolean;
+  approved: boolean;
+  risk_level: string;
+  reason: string;
+  created_at: number;
+  expires_at: number;
+  status: string;
+}
+
 export interface RuntimeConfig {
   app_name: string;
   max_runtimes: number;
@@ -294,6 +378,48 @@ export const api = {
     request<{ tasks: SchedulerTask[]; total: number }>("GET", "/scheduler/tasks"),
   cancelSchedulerTask: (taskId: string) =>
     request<SchedulerTask>("DELETE", `/scheduler/tasks/${taskId}`),
+  getAIProviders: () => request<AIProvidersResponse>("GET", "/ai/providers"),
+  selectAIProvider: (payload: {
+    provider: string;
+    model?: string;
+    privacy_local_only?: boolean;
+    auto_fallback?: boolean;
+  }) => request<{ active_provider: string; privacy_local_only: boolean; auto_fallback: boolean }>(
+    "POST",
+    "/ai/providers/select",
+    payload
+  ),
+  listProviderModels: (provider: string) =>
+    request<{ provider: string; models: ProviderModelInfo[] }>(
+      "GET",
+      `/ai/providers/${provider}/models`
+    ),
+  configureNvidiaNim: (payload: { api_key?: string; base_url?: string; model?: string }) =>
+    request<{ configured: boolean; healthy: boolean; message: string; base_url: string; model: string }>(
+      "POST",
+      "/ai/providers/nvidia_nim/configure",
+      payload
+    ),
+  pullOllamaModel: (model: string) =>
+    request<{ model: string; result: Record<string, unknown> }>(
+      "POST",
+      "/ai/providers/ollama/pull",
+      { model }
+    ),
+  getNativeHealth: () => request<NativeHealthResponse>("GET", "/native/health"),
+  getNativeSystem: () => request<NativeSystemResponse>("GET", "/native/system"),
+  getNativeProcesses: (limit = 40) =>
+    request<{ connected: boolean; processes: NativeProcessInfo[]; count: number }>(
+      "GET",
+      `/native/processes?limit=${limit}`
+    ),
+  listCapabilities: () =>
+    request<{ grants: CapabilityGrantInfo[] }>("GET", "/security/capabilities"),
+  revokeCapability: (grantId: string) =>
+    request<{ grant_id: string; revoked: boolean }>(
+      "POST",
+      `/security/capabilities/${grantId}/revoke`
+    ),
 };
 
 export function formatTime(iso: string | null | undefined): string {

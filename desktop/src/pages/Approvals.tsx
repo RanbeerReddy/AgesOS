@@ -24,6 +24,24 @@ export function ApprovalsPage({
     retry: false,
   });
 
+  const capsQ = useQuery({
+    queryKey: ["capabilities"],
+    queryFn: api.listCapabilities,
+    refetchInterval,
+    retry: false,
+  });
+
+  const revokeMut = useMutation({
+    mutationFn: api.revokeCapability,
+    onSuccess: (res) => {
+      notify("success", `Revoked capability grant ${res.grant_id.slice(0, 8)}`);
+      void qc.invalidateQueries({ queryKey: ["capabilities"] });
+    },
+    onError: (err) => {
+      notify("error", err instanceof ApiError ? err.message : "Revoke failed");
+    },
+  });
+
   const agentMap = new Map((agentsQ.data ?? []).map((a) => [a.id, a.name]));
 
   const decideMut = useMutation({
@@ -173,6 +191,60 @@ export function ApprovalsPage({
           })}
         </div>
       )}
+
+      <Card className="p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
+            Capability Grants (Active, Expired, Revoked)
+          </h3>
+          <span className="text-[11px] text-muted">
+            {(capsQ.data?.grants ?? []).length} total
+          </span>
+        </div>
+        {(capsQ.data?.grants ?? []).length === 0 ? (
+          <p className="text-xs text-muted">No capability grants issued in this session.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-border text-[11px] text-muted">
+                <tr>
+                  <th className="py-1.5">Grant</th>
+                  <th className="py-1.5">Agent</th>
+                  <th className="py-1.5">Capabilities</th>
+                  <th className="py-1.5">Risk</th>
+                  <th className="py-1.5">Status</th>
+                  <th className="py-1.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/50">
+                {(capsQ.data?.grants ?? []).map((g) => (
+                  <tr key={g.grant_id}>
+                    <td className="py-1.5 font-mono text-muted">{g.grant_id.slice(0, 8)}</td>
+                    <td className="py-1.5">{g.agent_id}</td>
+                    <td className="py-1.5 font-mono">{g.capabilities.join(", ")}</td>
+                    <td className="py-1.5">{g.risk_level}</td>
+                    <td className="py-1.5">{g.status}</td>
+                    <td className="py-1.5 text-right">
+                      {g.status === "active" ? (
+                        <Button
+                          size="xs"
+                          variant="danger"
+                          disabled={revokeMut.isPending}
+                          onClick={() => revokeMut.mutate(g.grant_id)}
+                        >
+                          Revoke
+                        </Button>
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
     </div>
   );
 }

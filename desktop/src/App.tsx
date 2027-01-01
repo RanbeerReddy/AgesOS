@@ -4,11 +4,13 @@ import {
   Activity,
   Bot,
   CalendarClock,
+  Cpu,
   LayoutDashboard,
   ListChecks,
   PanelLeftClose,
   PanelLeftOpen,
   RefreshCw,
+  Server,
   Settings,
   ShieldAlert,
 } from "lucide-react";
@@ -27,6 +29,8 @@ import { ExecutionsPage } from "./pages/Executions";
 import { SchedulerPage } from "./pages/Scheduler";
 import { ObservabilityPage } from "./pages/Observability";
 import { ApprovalsPage } from "./pages/Approvals";
+import { AIProvidersPage } from "./pages/AIProviders";
+import { NativeRuntimePage } from "./pages/NativeRuntime";
 import { SettingsPage } from "./pages/Settings";
 
 type PageId =
@@ -36,6 +40,8 @@ type PageId =
   | "approvals"
   | "scheduler"
   | "observability"
+  | "ai_providers"
+  | "native_runtime"
   | "settings";
 
 const NAV_ITEMS: Array<{ id: PageId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
@@ -45,6 +51,8 @@ const NAV_ITEMS: Array<{ id: PageId; label: string; icon: React.ComponentType<{ 
   { id: "approvals", label: "Approvals", icon: ShieldAlert },
   { id: "scheduler", label: "Scheduler", icon: CalendarClock },
   { id: "observability", label: "Observability", icon: Activity },
+  { id: "ai_providers", label: "AI Providers", icon: Cpu },
+  { id: "native_runtime", label: "Native Runtime", icon: Server },
   { id: "settings", label: "Settings", icon: Settings },
 ];
 
@@ -322,6 +330,12 @@ export default function App() {
           ) : null}
           {page === "observability" ? (
             <ObservabilityPage refetchInterval={refetchInterval || 0} />
+          ) : null}
+          {page === "ai_providers" ? (
+            <AIProvidersPage refetchInterval={refetchInterval || 0} notify={notify} />
+          ) : null}
+          {page === "native_runtime" ? (
+            <NativeRuntimePage refetchInterval={refetchInterval || 0} />
           ) : null}
           {page === "settings" ? (
             <SettingsPage

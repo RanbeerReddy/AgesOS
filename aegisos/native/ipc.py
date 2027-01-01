@@ -29,6 +29,7 @@ class NativeIpcError(Exception):
         detail: str | None = None,
     ) -> None:
         super().__init__(message)
+        self.message = message
         self.code = code
         self.detail = detail
 

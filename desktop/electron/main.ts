@@ -30,6 +30,16 @@ const ALLOWED_ROUTES: Array<{ method: string; pattern: RegExp; operator?: boolea
   { method: "DELETE", pattern: /^\/scheduler\/tasks\/[0-9a-fA-F-]+$/ },
   { method: "GET", pattern: /^\/approvals$/, operator: true },
   { method: "POST", pattern: /^\/approvals\/[0-9a-fA-F]+\/(approve|reject)$/, operator: true },
+  { method: "GET", pattern: /^\/ai\/providers$/ },
+  { method: "POST", pattern: /^\/ai\/providers\/select$/ },
+  { method: "GET", pattern: /^\/ai\/providers\/[a-zA-Z0-9_]+\/models$/ },
+  { method: "POST", pattern: /^\/ai\/providers\/nvidia_nim\/configure$/, operator: true },
+  { method: "POST", pattern: /^\/ai\/providers\/ollama\/pull$/, operator: true },
+  { method: "GET", pattern: /^\/native\/(health|system)$/ },
+  { method: "GET", pattern: /^\/native\/processes(\?.*)?$/ },
+  { method: "GET", pattern: /^\/security\/capabilities(\?.*)?$/ },
+  { method: "POST", pattern: /^\/security\/capabilities$/, operator: true },
+  { method: "POST", pattern: /^\/security\/capabilities\/[0-9a-fA-F-]+\/revoke$/, operator: true },
 ];
 
 let mainWindow: BrowserWindow | null = null;
