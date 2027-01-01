@@ -14,7 +14,8 @@ export function AIProvidersPage({
   const qc = useQueryClient();
   const [nimKey, setNimKey] = useState("");
   const [nimBaseUrl, setNimBaseUrl] = useState("https://integrate.api.nvidia.com/v1");
-  const [nimModel, setNimModel] = useState("meta/llama-3.1-8b-instruct");
+  const [nimModel, setNimModel] = useState("nvidia/llama-3.1-nemotron-ultra-253b-v1");
+  const [nimFilter, setNimFilter] = useState("");
   const [pullModelName, setPullModelName] = useState("");
 
   const providersQ = useQuery({
@@ -217,28 +218,51 @@ export function AIProvidersPage({
             </Button>
           </form>
 
-          <div className="pt-2 border-t border-border">
-            <div className="text-[11px] font-medium text-muted mb-1.5">Available NIM Models</div>
+          <div className="pt-2 border-t border-border space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[11px] font-medium text-muted">
+                Available NIM Models ({nimModelsQ.data?.models?.length ?? 0})
+              </div>
+              <Input
+                value={nimFilter}
+                onChange={(e) => setNimFilter(e.target.value)}
+                placeholder="Filter models (e.g. nemotron, llama)..."
+                className="max-w-[200px]"
+              />
+            </div>
             {nimModelsQ.data?.models?.length ? (
-              <div className="max-h-36 overflow-y-auto space-y-1 text-xs">
-                {nimModelsQ.data.models.slice(0, 12).map((m) => (
-                  <div
-                    key={m.id}
-                    className="flex items-center justify-between rounded bg-canvas px-2 py-1"
-                  >
-                    <span className="font-mono truncate">{m.id}</span>
-                    <Button
-                      size="xs"
-                      onClick={() => selectMut.mutate({ provider: "nvidia_nim", model: m.id })}
+              <div className="max-h-52 overflow-y-auto space-y-1 text-xs">
+                {nimModelsQ.data.models
+                  .filter((m) =>
+                    m.id.toLowerCase().includes(nimFilter.trim().toLowerCase())
+                  )
+                  .map((m) => (
+                    <div
+                      key={m.id}
+                      className="flex items-center justify-between rounded bg-canvas px-2 py-1"
                     >
-                      Use
-                    </Button>
-                  </div>
-                ))}
+                      <div className="min-w-0 pr-2">
+                        <div className="font-mono truncate text-foreground">{m.id}</div>
+                        <div className="text-[10px] text-muted">
+                          tools: {m.capabilities.supports_tools ? "yes" : "no"} · ctx:{" "}
+                          {m.capabilities.context_window.toLocaleString()}
+                        </div>
+                      </div>
+                      <Button
+                        size="xs"
+                        onClick={() => {
+                          setNimModel(m.id);
+                          selectMut.mutate({ provider: "nvidia_nim", model: m.id });
+                        }}
+                      >
+                        Use
+                      </Button>
+                    </div>
+                  ))}
               </div>
             ) : (
               <p className="text-[11px] text-muted">
-                Configure a valid NVIDIA NIM API key to discover models.
+                Configure a valid NVIDIA NIM API key to discover all available models.
               </p>
             )}
           </div>
