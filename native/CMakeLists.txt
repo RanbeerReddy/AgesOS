@@ -37,6 +37,8 @@ add_library(aegisos_native_core STATIC
     src/core/config.cpp
     src/core/logger.cpp
     src/core/runtime.cpp
+    src/ipc/protocol.cpp
+    src/ipc/pipe_server.cpp
 )
 
 target_include_directories(aegisos_native_core
@@ -67,6 +69,7 @@ enable_testing()
 
 add_executable(aegisos_native_tests
     tests/test_runtime_core.cpp
+    tests/test_ipc.cpp
 )
 
 target_link_libraries(aegisos_native_tests

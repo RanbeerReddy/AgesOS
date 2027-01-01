@@ -45,6 +45,14 @@ class Settings(BaseSettings):
     approval_timeout_seconds: float = 120.0
     operator_token: str | None = None
     operator_token_path: str = "./.aegisos_operator_token"
+    native_pipe_name: str = r"\\.\pipe\aegisos_native_ipc"
+    native_auth_token: str | None = None
+    native_timeout_seconds: float = 30.0
+    native_executable_path: str = "./native/build/Release/aegisos_native.exe"
+    native_auto_start: bool = False
+    nvidia_nim_api_key: str | None = None
+    nvidia_nim_base_url: str = "https://integrate.api.nvidia.com/v1"
+    nvidia_nim_model: str = "meta/llama-3.1-8b-instruct"
 
 
 settings = Settings()

@@ -6,3 +6,4 @@
 | Phase | Commit Hash | Commit Message | Build / Test Verification |
 | :--- | :--- | :--- | :--- |
 | Phase 1 | `e2eb0bf` | *(baseline)* `docs: update README and add MIT license` | `pytest tests/ -v`: 127 passed, 1 skipped |
+| Phase 2 | `1a5f2b5` | `feat(native): initialize C++20 runtime foundation` | `ctest`: 7/7 passed (`aegisos_native_tests`) |

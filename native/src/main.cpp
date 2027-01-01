@@ -1,11 +1,15 @@
 #include "core/config.hpp"
 #include "core/logger.hpp"
 #include "core/runtime.hpp"
+#include "ipc/pipe_server.hpp"
+#include "ipc/protocol.hpp"
 
 #include <atomic>
 #include <chrono>
 #include <csignal>
+#include <cstdlib>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <thread>
 
@@ -22,6 +26,11 @@ int main(int argc, char* argv[]) {
     std::signal(SIGTERM, handle_signal);
 
     aegisos::core::RuntimeConfig config;
+    std::string auth_token;
+    if (const char* env_token = std::getenv("AEGISOS_NATIVE_TOKEN")) {
+        auth_token = env_token;
+    }
+
     bool health_only = false;
 
     for (int i = 1; i < argc; ++i) {
@@ -33,12 +42,70 @@ int main(int argc, char* argv[]) {
                 return 1;
             }
             config = loaded.value();
+        } else if (arg == "--pipe" && i + 1 < argc) {
+            config.pipe_name = argv[++i];
+        } else if (arg == "--auth-token" && i + 1 < argc) {
+            auth_token = argv[++i];
         } else if (arg == "--health-check") {
             health_only = true;
         }
     }
 
     aegisos::core::NativeRuntime runtime(config);
+    auto dispatcher = std::make_shared<aegisos::ipc::OperationDispatcher>();
+
+    aegisos::ipc::PipeServerConfig pipe_cfg;
+    pipe_cfg.pipe_name = config.pipe_name;
+    pipe_cfg.auth_token = auth_token;
+    pipe_cfg.max_message_bytes = config.max_message_bytes;
+    pipe_cfg.max_concurrent_connections = config.max_concurrent_requests;
+
+    auto pipe_server = std::make_shared<aegisos::ipc::NamedPipeServer>(pipe_cfg, dispatcher);
+
+    dispatcher->register_handler(
+        "runtime.ping",
+        [](const aegisos::ipc::IpcRequest&, const aegisos::core::CancellationToken&) {
+            return aegisos::core::Result<nlohmann::json>::ok({{"pong", true}});
+        });
+
+    dispatcher->register_handler(
+        "runtime.health",
+        [&runtime](const aegisos::ipc::IpcRequest&, const aegisos::core::CancellationToken&) {
+            return aegisos::core::Result<nlohmann::json>::ok(runtime.health_report());
+        });
+
+    dispatcher->register_handler(
+        "runtime.cancel",
+        [&pipe_server](const aegisos::ipc::IpcRequest& req, const aegisos::core::CancellationToken&) {
+            const std::string target_id = req.arguments.value("target_request_id", std::string{});
+            if (target_id.empty()) {
+                return aegisos::core::Result<nlohmann::json>::err(
+                    aegisos::core::ErrorCode::InvalidArgument,
+                    "target_request_id is required");
+            }
+            const bool cancelled = pipe_server->cancel_request(target_id);
+            return aegisos::core::Result<nlohmann::json>::ok({
+                {"target_request_id", target_id},
+                {"cancelled", cancelled}
+            });
+        });
+
+    dispatcher->register_handler(
+        "runtime.shutdown",
+        [&runtime](const aegisos::ipc::IpcRequest&, const aegisos::core::CancellationToken&) {
+            g_stop_requested.store(true, std::memory_order_release);
+            runtime.request_cancellation();
+            return aegisos::core::Result<nlohmann::json>::ok({{"shutting_down", true}});
+        });
+
+    if (!health_only) {
+        auto reg_res = runtime.register_service(pipe_server);
+        if (reg_res.is_err()) {
+            std::cerr << "Failed to register IPC server: " << reg_res.error().message << "\n";
+            return 1;
+        }
+    }
+
     auto init_res = runtime.initialize();
     if (init_res.is_err()) {
         std::cerr << "Runtime initialization failed: " << init_res.error().message << "\n";
@@ -51,7 +118,7 @@ int main(int argc, char* argv[]) {
         return 0;
     }
 
-    aegisos::core::Logger::get()->info("AgesOS Native Runtime started (pipe={})",
+    aegisos::core::Logger::get()->info("AgesOS Native Runtime listening on {}",
                                         config.pipe_name);
 
     while (!g_stop_requested.load(std::memory_order_acquire) &&
