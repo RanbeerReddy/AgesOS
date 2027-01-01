@@ -7,3 +7,4 @@
 | :--- | :--- | :--- | :--- |
 | Phase 1 | `e2eb0bf` | *(baseline)* `docs: update README and add MIT license` | `pytest tests/ -v`: 127 passed, 1 skipped |
 | Phase 2 | `1a5f2b5` | `feat(native): initialize C++20 runtime foundation` | `ctest`: 7/7 passed (`aegisos_native_tests`) |
+| Phase 3 | `166eeb2` | `feat(ipc): implement Python-C++ Windows Named Pipe communication` | `ctest`: 9/9 passed; `pytest`: 3/3 passed (`test_native_ipc.py`) |
