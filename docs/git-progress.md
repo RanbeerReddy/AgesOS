@@ -12,3 +12,4 @@
 | Phase 5 | `03cd23e` | `feat(native): implement Windows process management with Job Objects` | `ctest`: 14/14 passed (`test_process.cpp`) |
 | Phase 6 | `3530ac8` | `feat(security): integrate capability-based permissions across C++ and Python` | `ctest`: 17/17 passed; `pytest`: 3/3 passed (`test_capabilities.py`, `test_native_ipc.py`) |
 | Phase 7 | `66c6326` | `feat(ai): add NVIDIA NIM provider and DPAPI secret store` | `pytest`: 2/2 passed (`test_nim_provider.py`) |
+| Phase 8 | `61be3db` | `feat(ai): extend local Ollama provider with streaming, tags, pull, and health checks` | `pytest`: 7/7 passed (`test_ollama_provider.py`, `test_llm_react.py`) |

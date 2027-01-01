@@ -5,7 +5,7 @@
 **Baseline Tests:** `127 passed, 1 skipped` (`pytest tests/ -v`)
 
 ## Current Phase
-- **Phase 8 — Ollama Local Provider Extensions** (In Progress)
+- **Phase 9 — Unified AI Provider & Model Router Architecture** (In Progress)
 
 ## Completed Functionalities
 - **Phase 1 — Repository Audit:** Inspected repository structure, Git state, toolchain (`CMake 4.5.2`, MSVC `14.44.35207`, Python `3.13.14` `.venv`, Node `v22.20.0`, Ollama `0.40.26`), and ran baseline test suite (`127 passed, 1 skipped`).
@@ -15,6 +15,7 @@
 - **Phase 5 — C++ Process Management (`03cd23e`):** Implemented `ProcessService` (`process.list`, `process.details`, `process.launch` with Windows Job Objects & pipe capture, `process.terminate` with protected-process guard), 14/14 C++ tests passing.
 - **Phase 6 — Capability-Based Security Integration (`3530ac8`):** Implemented C++ `CapabilityValidator` (independent operation-to-capability enforcement, expiration, revocation, single-use replay protection) and Python `CapabilityManager`, 17/17 C++ tests and `test_capabilities.py` passing.
 - **Phase 7 — NVIDIA NIM Provider (`66c6326`):** Implemented `NvidiaNimProvider` (OpenAI-compatible chat, SSE streaming, tool calling, `/models`, health check, token usage, key scrubbing) and Windows DPAPI `SecretStore`, `test_nim_provider.py` passing.
+- **Phase 8 — Ollama Local Provider Extensions (`61be3db`):** Extended `OllamaProvider` with NDJSON streaming, `/api/tags` model listing, explicit `pull_model`/`delete_model`, `health_check`, `get_capabilities`, and hardware-aware `recommended_local_models`, 7/7 tests passing.
 
 ## Remaining Phases
 - [x] Phase 2: C++20 Native Runtime Foundation
@@ -23,6 +24,7 @@
 - [x] Phase 5: C++ Process Management
 - [x] Phase 6: Capability-Based Security Integration
 - [x] Phase 7: NVIDIA NIM Provider
+- [x] Phase 8: Ollama Local Provider Extensions
 - [ ] Phase 3: Python ↔ C++ Named Pipe IPC
 - [ ] Phase 4: C++ Filesystem Operations
 - [ ] Phase 5: C++ Process Management

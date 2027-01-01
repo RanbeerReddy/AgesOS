@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from aegisos.database.models import Execution, ExecutionStatus
 from aegisos.database.operations import create_execution, get_agent, get_execution
 from aegisos.database.session import async_session_factory
-from aegisos.llm.provider import OllamaProvider
+from aegisos.llm.router import model_router
 from aegisos.memory.manager import MemoryManager
 from aegisos.observability.events import EventType, record_event
 from aegisos.observability.metrics import runtime_metrics
@@ -168,7 +168,7 @@ class ExecutionHandler:
 default_memory_manager = MemoryManager()
 execution_handler = ExecutionHandler(
     ReActExecutor(
-        provider=OllamaProvider(),
+        provider=model_router,
         tool_executor=default_tool_registry,
         checkpoint_session_factory=async_session_factory,
         memory_manager=default_memory_manager,
