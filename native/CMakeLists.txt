@@ -40,6 +40,7 @@ add_library(aegisos_native_core STATIC
     src/ipc/protocol.cpp
     src/ipc/pipe_server.cpp
     src/filesystem/filesystem_service.cpp
+    src/process/process_service.cpp
 )
 
 target_include_directories(aegisos_native_core
@@ -54,7 +55,7 @@ target_link_libraries(aegisos_native_core
 )
 
 if(WIN32)
-    target_link_libraries(aegisos_native_core PUBLIC advapi32 user32)
+    target_link_libraries(aegisos_native_core PUBLIC advapi32 user32 psapi)
 endif()
 
 add_executable(aegisos_native
@@ -72,6 +73,7 @@ add_executable(aegisos_native_tests
     tests/test_runtime_core.cpp
     tests/test_ipc.cpp
     tests/test_filesystem.cpp
+    tests/test_process.cpp
 )
 
 target_link_libraries(aegisos_native_tests

@@ -4,6 +4,7 @@
 #include "filesystem/filesystem_service.hpp"
 #include "ipc/pipe_server.hpp"
 #include "ipc/protocol.hpp"
+#include "process/process_service.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -65,6 +66,8 @@ int main(int argc, char* argv[]) {
     auto fs_service = std::make_shared<aegisos::filesystem::FilesystemService>(
         config.approved_directories);
     fs_service->register_handlers(*dispatcher);
+    auto proc_service = std::make_shared<aegisos::process::ProcessService>();
+    proc_service->register_handlers(*dispatcher);
 
     dispatcher->register_handler(
         "runtime.ping",
@@ -106,6 +109,11 @@ int main(int argc, char* argv[]) {
         auto reg_fs = runtime.register_service(fs_service);
         if (reg_fs.is_err()) {
             std::cerr << "Failed to register filesystem service: " << reg_fs.error().message << "\n";
+            return 1;
+        }
+        auto reg_proc = runtime.register_service(proc_service);
+        if (reg_proc.is_err()) {
+            std::cerr << "Failed to register process service: " << reg_proc.error().message << "\n";
             return 1;
         }
         auto reg_res = runtime.register_service(pipe_server);
