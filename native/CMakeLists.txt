@@ -44,6 +44,7 @@ add_library(aegisos_native_core STATIC
     src/security/capability_validator.cpp
     src/system/system_monitor.cpp
     src/desktop/desktop_service.cpp
+    src/execution/command_service.cpp
 )
 
 target_include_directories(aegisos_native_core
@@ -80,6 +81,7 @@ add_executable(aegisos_native_tests
     tests/test_security.cpp
     tests/test_system_monitor.cpp
     tests/test_desktop.cpp
+    tests/test_command.cpp
 )
 
 target_link_libraries(aegisos_native_tests

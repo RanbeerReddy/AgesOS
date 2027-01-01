@@ -2,6 +2,7 @@
 #include "core/logger.hpp"
 #include "core/runtime.hpp"
 #include "desktop/desktop_service.hpp"
+#include "execution/command_service.hpp"
 #include "filesystem/filesystem_service.hpp"
 #include "ipc/pipe_server.hpp"
 #include "ipc/protocol.hpp"
@@ -93,6 +94,8 @@ int main(int argc, char* argv[]) {
     sys_service->register_handlers(*dispatcher);
     auto desktop_service = std::make_shared<aegisos::desktop::DesktopService>();
     desktop_service->register_handlers(*dispatcher);
+    auto cmd_service = std::make_shared<aegisos::execution::CommandExecutionService>();
+    cmd_service->register_handlers(*dispatcher);
 
     dispatcher->register_handler(
         "runtime.ping",
@@ -149,6 +152,11 @@ int main(int argc, char* argv[]) {
         auto reg_desktop = runtime.register_service(desktop_service);
         if (reg_desktop.is_err()) {
             std::cerr << "Failed to register desktop service: " << reg_desktop.error().message << "\n";
+            return 1;
+        }
+        auto reg_cmd = runtime.register_service(cmd_service);
+        if (reg_cmd.is_err()) {
+            std::cerr << "Failed to register command service: " << reg_cmd.error().message << "\n";
             return 1;
         }
         auto reg_res = runtime.register_service(pipe_server);

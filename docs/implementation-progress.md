@@ -5,7 +5,7 @@
 **Baseline Tests:** `127 passed, 1 skipped` (`pytest tests/ -v`)
 
 ## Current Phase
-- **Phase 11 — Desktop & Window Management + Controlled Input Automation** (In Progress)
+- **Phase 12 — Controlled Command Execution** (In Progress)
 
 ## Completed Functionalities
 - **Phase 1 — Repository Audit:** Inspected repository structure, Git state, toolchain (`CMake 4.5.2`, MSVC `14.44.35207`, Python `3.13.14` `.venv`, Node `v22.20.0`, Ollama `0.40.26`), and ran baseline test suite (`127 passed, 1 skipped`).
@@ -18,6 +18,7 @@
 - **Phase 8 — Ollama Local Provider Extensions (`61be3db`):** Extended `OllamaProvider` with NDJSON streaming, `/api/tags` model listing, explicit `pull_model`/`delete_model`, `health_check`, `get_capabilities`, and hardware-aware `recommended_local_models`, 7/7 tests passing.
 - **Phase 9 — Unified AI Provider & Model Router (`c83cf79`):** Implemented `ProviderManager`, `ModelRouter` (privacy local-only guard, configurable fallback), and wired `model_router` into `ReActExecutor` / `ExecutionHandler`, 9/9 tests passing.
 - **Phase 10 — Windows System Monitoring (`6d1a709`):** Implemented `SystemMonitorService` (`system.monitor`, `system.info`) using Win32 `GetSystemTimes`, `GlobalMemoryStatusEx`, `GetDiskFreeSpaceExW`, `GetSystemPowerStatus`, and `GetAdaptersAddresses`, 18/18 C++ tests passing.
+- **Phase 11 — Desktop & Window Management + Input (`5dc0316`):** Implemented `DesktopService` (window enumeration/state/focus/min/max/restore, authorized GDI screenshot, authorized/cancellable `SendInput` sequences), 19/19 C++ tests passing.
 
 ## Remaining Phases
 - [x] Phase 2: C++20 Native Runtime Foundation
@@ -29,6 +30,7 @@
 - [x] Phase 8: Ollama Local Provider Extensions
 - [x] Phase 9: Unified AI Provider & Model Router
 - [x] Phase 10: Windows System Monitoring
+- [x] Phase 11: Desktop & Window Management + Input Automation
 - [ ] Phase 3: Python ↔ C++ Named Pipe IPC
 - [ ] Phase 4: C++ Filesystem Operations
 - [ ] Phase 5: C++ Process Management
