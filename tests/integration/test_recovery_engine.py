@@ -46,11 +46,6 @@ def _pending_state(op_id: str = "op-1") -> dict[str, Any]:
     }
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Known race, see https://github.com/RanbeerReddy/AgesOS/issues/4#issue-7424558781",
-)
 @pytest.mark.asyncio
 async def test_rec01_concurrent_abort_and_confirm_completed_only_one_succeeds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -643,5 +638,133 @@ async def test_rec09_default_executor_fallback_and_deleted_row_edge_cases(
                 sf, id_del_err, _HideRowOnErrorExecutor(provider=_FakeOllama())
             )
         assert id_del_err not in rec._active_executions
+    finally:
+        await eng.dispose()
+
+
+@pytest.mark.asyncio
+async def test_rec10_concurrent_abort_and_confirm_completed_separate_engines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db_url = f"sqlite+aiosqlite:///{tmp_path / 'rec10.db'}"
+    eng = create_db_engine(db_url)
+    sf = async_sessionmaker(eng, expire_on_commit=False)
+    mgr = AgentRuntimeManager()
+
+    try:
+        await init_db(eng)
+        async with sf() as session:
+            agent = await create_agent(session, name="rec10-agent")
+            await start_agent(session, agent.id, mgr)
+            ex = await create_execution(session, agent.id, "multi-engine-race")
+            ex.status = ExecutionStatus.RUNNING.value
+            await session.commit()
+            exec_id = ex.id
+
+        await save_checkpoint(sf, exec_id, 1, _pending_state())
+
+        arrived = 0
+        both_loaded = asyncio.Event()
+
+        async def synced_load_latest_checkpoint(session: Any, eid: int) -> Any:
+            nonlocal arrived
+            cp = await real_load_latest_checkpoint(session, eid)
+            arrived += 1
+            if arrived == 2:
+                both_loaded.set()
+            try:
+                await asyncio.wait_for(both_loaded.wait(), timeout=0.5)
+            except asyncio.TimeoutError:
+                pass
+            return cp
+
+        monkeypatch.setattr(
+            engine_mod, "load_latest_checkpoint", synced_load_latest_checkpoint
+        )
+
+        rec_a = RecoveryEngine()
+        rec_b = RecoveryEngine()
+        results = await asyncio.wait_for(
+            asyncio.gather(
+                rec_a.resolve_uncertain(sf, exec_id, "abort"),
+                rec_b.resolve_uncertain(
+                    sf, exec_id, "confirm_completed", output="Manual OK"
+                ),
+                return_exceptions=True,
+            ),
+            timeout=5.0,
+        )
+
+        successes = [r for r in results if isinstance(r, tuple)]
+        conflicts = [r for r in results if isinstance(r, RecoveryConflictError)]
+        assert len(successes) == 1, f"Expected 1 success, got {len(successes)}: {results}"
+        assert len(conflicts) == 1, (
+            f"Expected 1 RecoveryConflictError, got {len(conflicts)}: {results}"
+        )
+    finally:
+        await eng.dispose()
+
+
+@pytest.mark.asyncio
+async def test_rec11_abort_while_recover_running_raises_conflict(
+    tmp_path: Path,
+) -> None:
+    db_url = f"sqlite+aiosqlite:///{tmp_path / 'rec11.db'}"
+    eng = create_db_engine(db_url)
+    sf = async_sessionmaker(eng, expire_on_commit=False)
+    mgr = AgentRuntimeManager()
+
+    try:
+        await init_db(eng)
+        async with sf() as session:
+            agent = await create_agent(session, name="rec11-agent")
+            await start_agent(session, agent.id, mgr)
+            ex = await create_execution(session, agent.id, "recover-vs-abort")
+            ex.status = ExecutionStatus.RUNNING.value
+            await session.commit()
+            exec_id = ex.id
+
+        # Initial checkpoint has no pending_operation so recover() starts;
+        # executor.resume() simulates saving a NON_IDEMPOTENT checkpoint mid-run.
+        safe_state = {
+            "schema_version": CHECKPOINT_SCHEMA_VERSION,
+            "messages": [{"role": "user", "content": "hi"}],
+            "iterations_completed": 0,
+            "last_step": "initialized",
+            "deadline_epoch": time.time() + 60,
+            "last_tool_call": None,
+            "pending_operation": None,
+        }
+        await save_checkpoint(sf, exec_id, 1, safe_state)
+
+        started = asyncio.Event()
+        release = asyncio.Event()
+
+        class _NoopProvider:
+            async def chat(self, messages: Any, tools: Any = None) -> LLMResponse:
+                return LLMResponse(content="ok")
+
+        class _SlowResumeExecutor(ReActExecutor):
+            async def resume(self, **kwargs: Any) -> str:
+                await save_checkpoint(sf, exec_id, 2, _pending_state("op-mid"))
+                started.set()
+                await asyncio.wait_for(release.wait(), timeout=2.0)
+                return "recovered-ok"
+
+        rec = RecoveryEngine()
+        rec_task = asyncio.create_task(
+            rec.recover(sf, exec_id, _SlowResumeExecutor(provider=_NoopProvider()))
+        )
+        await asyncio.wait_for(started.wait(), timeout=2.0)
+
+        try:
+            with pytest.raises(RecoveryConflictError, match="already active"):
+                await asyncio.wait_for(
+                    rec.resolve_uncertain(sf, exec_id, "abort"),
+                    timeout=2.0,
+                )
+        finally:
+            release.set()
+            await asyncio.wait_for(rec_task, timeout=2.0)
     finally:
         await eng.dispose()
