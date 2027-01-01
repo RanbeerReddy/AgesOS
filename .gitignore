@@ -65,3 +65,12 @@ pip-wheel-metadata/
 # Optional
 .ruff_cache/
 .pyre/
+
+# C++ / CMake build artifacts
+native/build/
+native/out/
+cmake-build-*/
+*.obj
+*.pdb
+*.ilk
+*.exe
