@@ -17,3 +17,4 @@
 | Phase 10 | `6d1a709` | `feat(native): add Windows 11 system monitoring service` | `ctest`: 18/18 passed (`test_system_monitor.cpp`) |
 | Phase 11 | `5dc0316` | `feat(desktop): implement Windows desktop management and controlled input automation` | `ctest`: 19/19 passed (`test_desktop.cpp`) |
 | Phase 12 | `2c55ceb` | `feat(native): implement controlled command execution service` | `ctest`: 21/21 passed (`test_command.cpp`) |
+| Phase 13 | `bc52c34` | `feat(frontend): integrate AI Provider Control Center, Native Runtime Dashboard, and Permissions Center` | `pytest`: `test_extended_api.py` passed; `npm run build --prefix desktop` passed |

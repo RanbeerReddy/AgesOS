@@ -118,6 +118,8 @@ flowchart TB
 | Tiered Memory (SQLite + ChromaDB) | Implemented | [aegisos/memory/manager.py](aegisos/memory/manager.py), [aegisos/memory/archival.py](aegisos/memory/archival.py), [aegisos/memory/context.py](aegisos/memory/context.py) |
 | Scheduler (FIFO / Priority + Aging) | Implemented | [aegisos/scheduler/](aegisos/scheduler/) |
 | Observability & Events | Implemented | [aegisos/observability/events.py](aegisos/observability/events.py), [aegisos/observability/metrics.py](aegisos/observability/metrics.py) |
+| C++20 Windows Native Runtime | Implemented | [native/](native/), [aegisos/native/](aegisos/native/), [aegisos/security/capabilities.py](aegisos/security/capabilities.py) |
+| Unified AI Providers (NIM + Ollama) | Implemented | [aegisos/llm/nim.py](aegisos/llm/nim.py), [aegisos/llm/provider.py](aegisos/llm/provider.py), [aegisos/llm/router.py](aegisos/llm/router.py) |
 | Electron Control Center | Implemented | [desktop/](desktop/) |
 | Verification & Benchmarks | Implemented | [tests/](tests/), [benchmarks/](benchmarks/) |
 
@@ -130,7 +132,8 @@ flowchart TB
 - **Executions & Recovery:** `POST /agents/{id}/executions`, `POST /agents/{id}/execute`, `GET /executions`, `GET /executions/{id}`, `GET /executions/{id}/events`, `POST /executions/{id}/cancel`, `POST /executions/{id}/recover`
 - **Scheduler:** `POST /scheduler/tasks`, `GET /scheduler/tasks`, `GET /scheduler/tasks/{id}`, `DELETE /scheduler/tasks/{id}`, `GET /scheduler/stats`, `GET /scheduler/health`
 - **Observability & System:** `GET /system/runtimes`, `GET /system/scheduler`, `GET /system/metrics`, `GET /system/audit`, `GET /system/config`
-- **Operator-Protected (`X-Operator-Token`):** `GET /approvals`, `POST /approvals/{request_id}/{approve|reject}`, `POST /executions/{id}/resolve`
+- **Operator-Protected (`X-Operator-Token`):** `GET /approvals`, `POST /approvals/{request_id}/{approve|reject}`, `POST /executions/{id}/resolve`, `POST /ai/providers/nvidia_nim/configure`, `POST /ai/providers/ollama/pull`, `POST /security/capabilities`, `POST /security/capabilities/{grant_id}/revoke`
+- **AI Providers & Native Runtime:** `GET /ai/providers`, `POST /ai/providers/select`, `GET /ai/providers/{provider}/models`, `GET /native/health`, `GET /native/system`, `GET /native/processes`, `GET /security/capabilities`
 
 ## Testing & Benchmarks
 
