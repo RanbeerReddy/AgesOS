@@ -501,14 +501,18 @@ core::Result<nlohmann::json> FilesystemService::copy_file(
 
     const bool overwrite = args.value("overwrite", false);
     std::error_code ec;
+    fs::path dst_path = dst.value();
+    if (fs::is_directory(dst_path, ec)) {
+        dst_path /= src.value().filename();
+    }
     const auto opt = overwrite ? fs::copy_options::overwrite_existing : fs::copy_options::none;
-    if (!fs::copy_file(src.value(), dst.value(), opt, ec)) {
+    if (!fs::copy_file(src.value(), dst_path, opt, ec)) {
         return core::Result<nlohmann::json>::err(
             core::ErrorCode::SystemError, "Failed to copy file", ec.message());
     }
     return core::Result<nlohmann::json>::ok({
         {"source", wide_to_utf8(src.value().wstring())},
-        {"destination", wide_to_utf8(dst.value().wstring())},
+        {"destination", wide_to_utf8(dst_path.wstring())},
         {"copied", true}
     });
 }
@@ -522,18 +526,22 @@ core::Result<nlohmann::json> FilesystemService::move_file(
 
     const bool overwrite = args.value("overwrite", false);
     std::error_code ec;
-    if (fs::exists(dst.value(), ec) && !overwrite) {
+    fs::path dst_path = dst.value();
+    if (fs::is_directory(dst_path, ec)) {
+        dst_path /= src.value().filename();
+    }
+    if (fs::exists(dst_path, ec) && !overwrite) {
         return core::Result<nlohmann::json>::err(
             core::ErrorCode::AlreadyExists, "Destination already exists");
     }
-    fs::rename(src.value(), dst.value(), ec);
+    fs::rename(src.value(), dst_path, ec);
     if (ec) {
         return core::Result<nlohmann::json>::err(
             core::ErrorCode::SystemError, "Failed to move file", ec.message());
     }
     return core::Result<nlohmann::json>::ok({
         {"source", wide_to_utf8(src.value().wstring())},
-        {"destination", wide_to_utf8(dst.value().wstring())},
+        {"destination", wide_to_utf8(dst_path.wstring())},
         {"moved", true}
     });
 }
