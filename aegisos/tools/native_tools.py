@@ -86,6 +86,15 @@ class NativePdfEditArgs(BaseModel):
     merge_paths: list[str] = Field(default_factory=list)
 
 
+class NativeListAgentsArgs(BaseModel):
+    pass
+
+
+class NativeDelegateTaskArgs(BaseModel):
+    agent_name: str = Field(min_length=1)
+    task_input: str = Field(min_length=1)
+
+
 def register_native_tools(
     registry: ToolRegistry,
     gateway: NativeGateway | None = None,
@@ -412,6 +421,52 @@ def register_native_tools(
         result = await asyncio.to_thread(_apply)
         return json.dumps(result)
 
+    async def _list_agents(_args: NativeListAgentsArgs) -> str:
+        from aegisos.database.operations import list_agents
+        from aegisos.database.session import async_session_factory
+
+        async with async_session_factory() as session:
+            agents = await list_agents(session)
+            return json.dumps(
+                [
+                    {
+                        "id": a.id,
+                        "name": a.name,
+                        "description": a.description,
+                        "status": a.status,
+                    }
+                    for a in agents
+                ]
+            )
+
+    async def _delegate_task(args: NativeDelegateTaskArgs) -> str:
+        from aegisos.database.operations import list_agents
+        from aegisos.database.session import async_session_factory
+        from aegisos.runtime.execution import get_execution_handler
+
+        async with async_session_factory() as session:
+            agents = await list_agents(session)
+            target = next(
+                (a for a in agents if a.name.lower() == args.agent_name.strip().lower()),
+                None,
+            )
+            if target is None:
+                return json.dumps({"error": f"Agent '{args.agent_name}' not found"})
+            if target.status != "running":
+                return json.dumps(
+                    {"error": f"Agent '{target.name}' is {target.status}, must be running"}
+                )
+            handler = get_execution_handler()
+            ex = await handler.execute(session, target.id, args.task_input)
+            return json.dumps(
+                {
+                    "delegated_to": target.name,
+                    "execution_id": ex.id,
+                    "status": ex.status,
+                    "output": ex.task_output,
+                }
+            )
+
     registry.register(
         ToolDefinition(
             name="native_search_files",
@@ -528,6 +583,26 @@ def register_native_tools(
             description="Edit a PDF file: add_text, replace_text, delete_pages, extract_pages, or merge.",
             args_schema=NativePdfEditArgs,
             handler=_pdf_edit,
+            risk_level=RiskLevel.WRITE,
+            effect_class=EffectClass.NON_IDEMPOTENT,
+        )
+    )
+    registry.register(
+        ToolDefinition(
+            name="native_list_agents",
+            description="List all registered AgesOS agents and their current status for coordination.",
+            args_schema=NativeListAgentsArgs,
+            handler=_list_agents,
+            risk_level=RiskLevel.READ,
+            effect_class=EffectClass.PURE,
+        )
+    )
+    registry.register(
+        ToolDefinition(
+            name="native_delegate_task",
+            description="Delegate a subtask to another running AgesOS agent by name (e.g. file-agent, python-agent, research-analyst).",
+            args_schema=NativeDelegateTaskArgs,
+            handler=_delegate_task,
             risk_level=RiskLevel.WRITE,
             effect_class=EffectClass.NON_IDEMPOTENT,
         )
