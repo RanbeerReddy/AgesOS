@@ -52,7 +52,7 @@ class Settings(BaseSettings):
     native_auto_start: bool = False
     nvidia_nim_api_key: str | None = None
     nvidia_nim_base_url: str = "https://integrate.api.nvidia.com/v1"
-    nvidia_nim_model: str = "meta/llama-3.1-8b-instruct"
+    nvidia_nim_model: str = "nvidia/nemotron-3.5-lightning-30b-a3b"
 
 
 settings = Settings()

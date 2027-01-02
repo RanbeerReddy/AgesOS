@@ -28,15 +28,77 @@ def _infer_nim_capabilities(model_id: str) -> ModelCapabilities:
     lower = model_id.lower()
     supports_tools = any(
         hint in lower
-        for hint in ("llama-3.1", "llama-3.3", "mistral", "qwen", "nemotron", "gpt-oss")
+        for hint in (
+            "llama-3.1",
+            "llama-3.3",
+            "mistral",
+            "qwen",
+            "nemotron",
+            "gpt-oss",
+            "glm",
+            "kimi",
+            "gemma-3",
+        )
     )
-    context_window = 128000 if "llama-3.1" in lower or "llama-3.3" in lower else 32768
+    context_window = 128000 if "llama-3.1" in lower or "llama-3.3" in lower or "nemotron" in lower else 32768
     return ModelCapabilities(
         supports_streaming=True,
         supports_tools=supports_tools,
         context_window=context_window,
         local_only=False,
     )
+
+
+def _normalize_openai_messages(
+    messages: list[dict[str, Any]],
+    has_tools: bool = False,
+) -> list[dict[str, Any]]:
+    """Ensure assistant tool_calls and tool messages conform to strict OpenAI/NIM schema."""
+    normalized: list[dict[str, Any]] = []
+    if has_tools and (not messages or messages[0].get("role") != "system"):
+        normalized.append(
+            {
+                "role": "system",
+                "content": (
+                    "You are an AgesOS autonomous agent on Windows 11. "
+                    "Use the provided tools directly to search, list, create, copy, move, "
+                    "or delete files, edit PDFs, coordinate with other agents, and run approved commands "
+                    "instead of replying with manual instructions."
+                ),
+            }
+        )
+    last_call_id = "call_1"
+    call_seq = 0
+    for msg in messages:
+        role = msg.get("role")
+        if role == "assistant" and msg.get("tool_calls"):
+            new_calls = []
+            for tc in msg["tool_calls"]:
+                call_seq += 1
+                cid = tc.get("id") or f"call_{call_seq}"
+                last_call_id = cid
+                fn = dict(tc.get("function") or {})
+                if isinstance(fn.get("arguments"), dict):
+                    fn["arguments"] = json.dumps(fn["arguments"])
+                new_calls.append({"id": cid, "type": "function", "function": fn})
+            normalized.append(
+                {
+                    "role": "assistant",
+                    "content": msg.get("content") or None,
+                    "tool_calls": new_calls,
+                }
+            )
+        elif role == "tool":
+            normalized.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": msg.get("tool_call_id") or last_call_id,
+                    "content": str(msg.get("content", "")),
+                }
+            )
+        else:
+            normalized.append(msg)
+    return normalized
 
 
 class NvidiaNimProvider:
@@ -104,7 +166,7 @@ class NvidiaNimProvider:
         headers = self._headers()
         payload: dict[str, Any] = {
             "model": target_model,
-            "messages": messages,
+            "messages": _normalize_openai_messages(messages, has_tools=bool(tools)),
             "stream": False,
         }
         if tools and self.get_capabilities(target_model).supports_tools:
@@ -123,7 +185,11 @@ class NvidiaNimProvider:
                     )
                     if response.status_code == 429:
                         raise LLMProviderError("NVIDIA NIM rate limit exceeded (429)")
-                    response.raise_for_status()
+                    if response.status_code >= 400:
+                        detail = self._scrub_error(response.text[:300])
+                        raise LLMProviderError(
+                            f"NVIDIA NIM error ({response.status_code}): {detail}"
+                        )
         except httpx.HTTPError as exc:
             raise LLMProviderError(
                 self._scrub_error(f"NVIDIA NIM request failed: {exc}")

@@ -14,7 +14,7 @@ export function AIProvidersPage({
   const qc = useQueryClient();
   const [nimKey, setNimKey] = useState("");
   const [nimBaseUrl, setNimBaseUrl] = useState("https://integrate.api.nvidia.com/v1");
-  const [nimModel, setNimModel] = useState("nvidia/llama-3.1-nemotron-ultra-253b-v1");
+  const [nimModel, setNimModel] = useState("nvidia/nemotron-3.5-lightning-30b-a3b");
   const [nimFilter, setNimFilter] = useState("");
   const [pullModelName, setPullModelName] = useState("");
 
