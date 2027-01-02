@@ -23,3 +23,11 @@
 | Post-14 | `ed69852` | `feat(native): add directory creation and package installer allowlist` | `ctest`: 21/21 passed |
 | Post-14 | `6c941a0` | `feat(security): add native file/command tools and critical-path approval escalation` | `pytest`: 145 passed (1 Docker test deselected) |
 | Post-14 | `79c7be6` | `feat(frontend): add Grant Native Tools action and IPC permissions routes` | `npm run build --prefix desktop` passed |
+| Post-14 | `619542c` | `docs(git): record native tools, security policy, and UI commits` | `docs/git-progress.md` updated |
+| Post-14 | `28e29b7` | `feat(runtime): inject tool-use system prompt in ReActExecutor` | `pytest`: 6/6 passed |
+| Post-14 | `3a94316` | `fix(native): resolve filename when move/copy destination is an existing directory` | `ctest`: 21/21 passed |
+| Post-14 | `887ec23` | `feat(tools): add native_pdf_read and native_pdf_edit tools` | `pytest`: 5/5 passed; `npm run build`: passed |
+| Post-14 | `b2f0cc0` | `fix(tools): cap native_pdf_read output to stay within context budget` | `pytest`: 5/5 passed |
+| Post-14 | `b185e42` | `fix(ai): normalize NIM tool_call_id messages and update default NIM model` | `pytest`: 146 passed (1 Docker deselected) |
+| Post-14 | `813f28c` | `feat(security): persist agent tool permissions in SQLite across restarts` | `pytest`: 146 passed (1 Docker deselected) |
+| Post-14 | `b8eceba` | `feat(tools): add inter-agent coordination tools (native_list_agents, native_delegate_task)` | Live 3-agent coordination + `pytest`: 146 passed |
