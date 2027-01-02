@@ -180,6 +180,18 @@ class ReActExecutor:
             if self._tool_executor is not None
             else None
         )
+        if tools and (not messages or messages[0].get("role") != "system"):
+            messages.insert(
+                0,
+                {
+                    "role": "system",
+                    "content": (
+                        "You are an AgesOS autonomous agent on Windows 11. "
+                        "Use the provided tools directly to search, list, create, copy, move, "
+                        "or delete files and run approved commands instead of replying with manual instructions."
+                    ),
+                },
+            )
 
         while iterations_completed < self.max_iterations:
             bounded_messages = assemble_context(messages)
