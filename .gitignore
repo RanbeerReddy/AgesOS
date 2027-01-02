@@ -49,6 +49,7 @@ Thumbs.db
 
 # Operator session token (runtime)
 .aegisos_operator_token
+.aegisos_secrets.json
 
 # Local ChromaDB persistence
 chroma_db/
