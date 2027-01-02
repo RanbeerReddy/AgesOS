@@ -8,6 +8,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
 from aegisos.api.routes import require_operator
+from aegisos.database.operations import upsert_agent_permissions
+from aegisos.database.session import async_session_factory
 from aegisos.llm.base import LLMProviderError
 from aegisos.llm.provider import OllamaProvider, recommended_local_models
 from aegisos.llm.router import provider_manager
@@ -261,6 +263,12 @@ async def set_agent_permissions(
 ) -> dict[str, Any]:
     for tool_name, decision in body.permissions.items():
         default_tool_registry._policy_engine.set_permission(agent_id, tool_name, decision)
+    async with async_session_factory() as session:
+        await upsert_agent_permissions(
+            session,
+            agent_id,
+            {k: v.value for k, v in body.permissions.items()},
+        )
     return {
         "agent_id": agent_id,
         "permissions": default_tool_registry._policy_engine.get_agent_permissions(agent_id),

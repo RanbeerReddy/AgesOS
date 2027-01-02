@@ -3,7 +3,7 @@
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from aegisos.database.models import Agent, AuditLog, Checkpoint, Execution
+from aegisos.database.models import Agent, AgentPermission, AuditLog, Checkpoint, Execution
 
 
 async def create_agent(
@@ -140,3 +140,29 @@ async def create_audit_log(
     await session.commit()
     await session.refresh(entry)
     return entry
+
+
+async def upsert_agent_permissions(
+    session: AsyncSession,
+    agent_id: int,
+    permissions: dict[str, str],
+) -> None:
+    existing_rows = (
+        await session.execute(
+            select(AgentPermission).where(AgentPermission.agent_id == agent_id)
+        )
+    ).scalars().all()
+    by_tool = {row.tool_name: row for row in existing_rows}
+    for tool_name, decision in permissions.items():
+        if tool_name in by_tool:
+            by_tool[tool_name].decision = decision
+        else:
+            session.add(
+                AgentPermission(agent_id=agent_id, tool_name=tool_name, decision=decision)
+            )
+    await session.commit()
+
+
+async def list_all_agent_permissions(session: AsyncSession) -> list[AgentPermission]:
+    result = await session.execute(select(AgentPermission))
+    return list(result.scalars().all())

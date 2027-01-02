@@ -10,8 +10,8 @@ from aegisos.api.extended_routes import extended_router
 from aegisos.api.routes import router
 from aegisos.config import settings
 from aegisos.database.models import ExecutionStatus
-from aegisos.database.operations import get_agent, get_execution
-from aegisos.database.session import engine, init_db
+from aegisos.database.operations import get_agent, get_execution, list_all_agent_permissions
+from aegisos.database.session import async_session_factory, engine, init_db
 from aegisos.observability.events import EventType, record_event
 from aegisos.recovery.engine import get_recovery_session_factory
 from aegisos.runtime.execution import get_execution_handler
@@ -103,6 +103,18 @@ async def _run_dispatcher(app: FastAPI, stop_event: asyncio.Event) -> None:
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     await init_db()
     init_operator_token()
+    from aegisos.security.policy import PolicyDecision
+    from aegisos.tools.builtin import default_tool_registry
+
+    session_factory = _resolve_dep(app, get_recovery_session_factory)
+    async with session_factory() as session:  # type: ignore[operator]
+        for perm in await list_all_agent_permissions(session):
+            try:
+                default_tool_registry._policy_engine.set_permission(
+                    perm.agent_id, perm.tool_name, PolicyDecision(perm.decision.upper())
+                )
+            except ValueError:
+                pass
     stop_event = asyncio.Event()
     dispatcher = asyncio.create_task(_run_dispatcher(app, stop_event))
     try:
