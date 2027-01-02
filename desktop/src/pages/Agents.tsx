@@ -75,6 +75,31 @@ export function AgentsPage({
     },
   });
 
+  const grantMut = useMutation({
+    mutationFn: (id: number) =>
+      api.setAgentPermissions(id, {
+        native_list_directory: "ALLOW",
+        native_search_files: "ALLOW",
+        native_read_file: "ALLOW",
+        native_create_directory: "ALLOW",
+        native_create_file: "ALLOW",
+        native_move_file: "ALLOW",
+        native_copy_file: "ALLOW",
+        native_delete_file: "ALLOW",
+        native_system_monitor: "ALLOW",
+        native_run_command: "ALLOW",
+      }),
+    onSuccess: (res) => {
+      notify(
+        "success",
+        `Granted file & command tools to Agent #${res.agent_id} (critical/system paths & installs require approval)`
+      );
+    },
+    onError: (err) => {
+      notify("error", err instanceof ApiError ? err.message : "Failed to grant permissions");
+    },
+  });
+
   return (
     <div className="space-y-3">
       {agentsQ.isError ? (
@@ -143,10 +168,18 @@ export function AgentsPage({
                     Created: {new Date(selected.created_at).toLocaleString()}
                   </p>
                 </div>
-                <Button variant="primary" onClick={() => onSubmitTask(selected)}>
-                  <Play className="h-3.5 w-3.5" />
-                  Submit Task
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    disabled={grantMut.isPending}
+                    onClick={() => grantMut.mutate(selected.id)}
+                  >
+                    Grant Native Tools
+                  </Button>
+                  <Button variant="primary" onClick={() => onSubmitTask(selected)}>
+                    <Play className="h-3.5 w-3.5" />
+                    Submit Task
+                  </Button>
+                </div>
               </div>
 
               <div>

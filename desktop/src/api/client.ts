@@ -420,6 +420,12 @@ export const api = {
       "POST",
       `/security/capabilities/${grantId}/revoke`
     ),
+  setAgentPermissions: (agentId: number, permissions: Record<string, "ALLOW" | "ASK" | "DENY">) =>
+    request<{ agent_id: number; permissions: Record<string, string> }>(
+      "POST",
+      `/agents/${agentId}/permissions`,
+      { permissions }
+    ),
 };
 
 export function formatTime(iso: string | null | undefined): string {

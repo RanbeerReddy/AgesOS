@@ -37,6 +37,8 @@ const ALLOWED_ROUTES: Array<{ method: string; pattern: RegExp; operator?: boolea
   { method: "POST", pattern: /^\/ai\/providers\/ollama\/pull$/, operator: true },
   { method: "GET", pattern: /^\/native\/(health|system)$/ },
   { method: "GET", pattern: /^\/native\/processes(\?.*)?$/ },
+  { method: "GET", pattern: /^\/agents\/\d+\/permissions$/ },
+  { method: "POST", pattern: /^\/agents\/\d+\/permissions$/, operator: true },
   { method: "GET", pattern: /^\/security\/capabilities(\?.*)?$/ },
   { method: "POST", pattern: /^\/security\/capabilities$/, operator: true },
   { method: "POST", pattern: /^\/security\/capabilities\/[0-9a-fA-F-]+\/revoke$/, operator: true },
