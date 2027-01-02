@@ -73,6 +73,7 @@ def create_default_registry(
     policy_engine: PolicyEngine | None = None,
     approval_callback: ApprovalCallback | None = None,
     audit_session_factory: async_sessionmaker[AsyncSession] | None = None,
+    include_native: bool = False,
 ) -> ToolRegistry:
     registry = ToolRegistry(
         policy_engine=policy_engine,
@@ -81,9 +82,14 @@ def create_default_registry(
     )
     registry.register(calculator_tool)
     registry.register(execute_python_tool)
+    if include_native:
+        from aegisos.tools.native_tools import register_native_tools
+
+        register_native_tools(registry)
     return registry
 
 
 default_tool_registry = create_default_registry(
-    approval_callback=approval_manager.request_approval
+    approval_callback=approval_manager.request_approval,
+    include_native=True,
 )

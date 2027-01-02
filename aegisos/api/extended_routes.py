@@ -14,7 +14,9 @@ from aegisos.llm.router import provider_manager
 from aegisos.native.gateway import native_gateway
 from aegisos.native.ipc import NativeIpcError
 from aegisos.security.capabilities import Capability, capability_manager
+from aegisos.security.policy import PolicyDecision
 from aegisos.security.secrets import secret_store
+from aegisos.tools.builtin import default_tool_registry
 
 extended_router = APIRouter()
 
@@ -234,3 +236,32 @@ async def revoke_capability(
         except NativeIpcError:
             pass
     return {"grant_id": grant_id, "revoked": True}
+
+
+class AgentPermissionsRequest(BaseModel):
+    permissions: dict[str, PolicyDecision]
+
+
+@extended_router.get("/agents/{agent_id}/permissions")
+async def get_agent_permissions(agent_id: int) -> dict[str, Any]:
+    return {
+        "agent_id": agent_id,
+        "permissions": default_tool_registry._policy_engine.get_agent_permissions(agent_id),
+        "available_tools": [
+            t["function"]["name"] for t in default_tool_registry.list_tools()
+        ],
+    }
+
+
+@extended_router.post("/agents/{agent_id}/permissions")
+async def set_agent_permissions(
+    agent_id: int,
+    body: AgentPermissionsRequest,
+    _: None = Depends(require_operator),
+) -> dict[str, Any]:
+    for tool_name, decision in body.permissions.items():
+        default_tool_registry._policy_engine.set_permission(agent_id, tool_name, decision)
+    return {
+        "agent_id": agent_id,
+        "permissions": default_tool_registry._policy_engine.get_agent_permissions(agent_id),
+    }

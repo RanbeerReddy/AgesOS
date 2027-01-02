@@ -3,6 +3,7 @@
 import asyncio
 import hmac
 import hashlib
+import os
 import secrets
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
@@ -61,13 +62,54 @@ class ApprovalConflictError(Exception):
     pass
 
 
+def _has_critical_path(arguments: dict[str, Any]) -> bool:
+    """Return True if any path argument targets C:\\ root or a Windows system directory."""
+    critical_prefixes = (
+        "c:\\windows",
+        "c:\\program files",
+        "c:\\program files (x86)",
+        "c:\\programdata",
+        "c:\\system volume information",
+        "c:\\recovery",
+        "c:\\$recycle.bin",
+    )
+    for key in ("path", "source", "destination", "root"):
+        raw = arguments.get(key)
+        if not isinstance(raw, str) or not raw.strip():
+            continue
+        norm = str(Path(raw.strip())).lower().rstrip("\\/")
+        # Direct C:\ root or immediate child of C:\ (e.g. C: or C:\file.txt)
+        if norm in ("c:", "c:\\") or (
+            norm.startswith("c:\\") and "\\" not in norm[3:] and not norm.startswith("c:\\users")
+        ):
+            return True
+        if any(norm == pref or norm.startswith(pref + "\\") for pref in critical_prefixes):
+            return True
+        if "\\appdata\\roaming" in norm:
+            return True
+    return False
+
+
 class PolicyEngine:
     def __init__(
         self,
         permissions: Mapping[str, Mapping[str, str]] | None = None,
     ) -> None:
         raw = settings.agent_tool_permissions if permissions is None else permissions
-        self._permissions: Mapping[str, Any] = raw if isinstance(raw, Mapping) else {}
+        self._permissions: dict[str, dict[str, str]] = (
+            {str(k): dict(v) for k, v in raw.items() if isinstance(v, Mapping)}
+            if isinstance(raw, Mapping)
+            else {}
+        )
+
+    def set_permission(self, agent_id: int, tool_name: str, decision: PolicyDecision) -> None:
+        key = str(agent_id)
+        if key not in self._permissions:
+            self._permissions[key] = {}
+        self._permissions[key][tool_name] = decision.value
+
+    def get_agent_permissions(self, agent_id: int) -> dict[str, str]:
+        return dict(self._permissions.get(str(agent_id), {}))
 
     def evaluate(
         self,
@@ -96,6 +138,12 @@ class PolicyEngine:
             return PolicyResult(
                 PolicyDecision.ASK,
                 "EXEC tool requires explicit operator approval",
+            )
+
+        if decision == PolicyDecision.ALLOW and _has_critical_path(arguments):
+            return PolicyResult(
+                PolicyDecision.ASK,
+                "Critical system or C:\\ root path requires explicit operator approval",
             )
 
         return PolicyResult(decision, f"Configured as {decision.value}")
@@ -205,8 +253,9 @@ _active_operator_token: str | None = None
 
 def init_operator_token(token_path: str | None = None) -> str:
     global _active_operator_token
-    if settings.operator_token:
-        _active_operator_token = settings.operator_token
+    env_token = settings.operator_token or os.environ.get("AEGISOS_OPERATOR_TOKEN")
+    if env_token:
+        _active_operator_token = env_token
         return _active_operator_token
     token = secrets.token_urlsafe(32)
     _active_operator_token = token
