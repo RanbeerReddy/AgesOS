@@ -287,6 +287,11 @@ void FilesystemService::register_handlers(ipc::OperationDispatcher& dispatcher) 
             return create_file(req.arguments, req.capability_grant);
         });
     dispatcher.register_handler(
+        "filesystem.create_directory",
+        [this](const ipc::IpcRequest& req, const core::CancellationToken&) {
+            return create_directory(req.arguments, req.capability_grant);
+        });
+    dispatcher.register_handler(
         "filesystem.write_file",
         [this](const ipc::IpcRequest& req, const core::CancellationToken&) {
             return write_file(req.arguments, req.capability_grant);
@@ -440,6 +445,25 @@ core::Result<nlohmann::json> FilesystemService::create_file(
         {"path", wide_to_utf8(file_path.wstring())},
         {"bytes_written", content.size()},
         {"created", true}
+    });
+}
+
+core::Result<nlohmann::json> FilesystemService::create_directory(
+    const nlohmann::json& args, const nlohmann::json& grant) const {
+    const std::string path_str = args.value("path", std::string{});
+    auto valid = validator_.validate_path(path_str, grant, true);
+    if (valid.is_err()) return core::Result<nlohmann::json>::err(valid.error());
+
+    const fs::path dir_path = valid.value();
+    std::error_code ec;
+    const bool created = fs::create_directories(dir_path, ec);
+    if (ec) {
+        return core::Result<nlohmann::json>::err(
+            core::ErrorCode::SystemError, "Failed to create directory", ec.message());
+    }
+    return core::Result<nlohmann::json>::ok({
+        {"path", wide_to_utf8(dir_path.wstring())},
+        {"created", created || fs::exists(dir_path, ec)}
     });
 }
 

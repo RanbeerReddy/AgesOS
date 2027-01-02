@@ -68,10 +68,14 @@ std::wstring quote_arg(const std::wstring& arg) {
 CommandExecutionService::CommandExecutionService() {
     allowed_executables_ = {
         "python", "python.exe",
+        "pip", "pip.exe",
+        "uv", "uv.exe",
         "git", "git.exe",
         "cmake", "cmake.exe",
         "ctest", "ctest.exe",
         "node", "node.exe",
+        "npm", "npm.cmd",
+        "winget", "winget.exe",
         "powershell", "powershell.exe",
         "pwsh", "pwsh.exe",
         "cmd", "cmd.exe",

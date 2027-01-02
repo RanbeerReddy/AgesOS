@@ -31,9 +31,9 @@ std::optional<std::string> CapabilityValidator::required_capability(
         operation == "filesystem.search_files" || operation == "filesystem.get_metadata") {
         return "filesystem.read";
     }
-    if (operation == "filesystem.create_file" || operation == "filesystem.write_file" ||
-        operation == "filesystem.copy_file" || operation == "filesystem.move_file" ||
-        operation == "filesystem.rename_file") {
+    if (operation == "filesystem.create_file" || operation == "filesystem.create_directory" ||
+        operation == "filesystem.write_file" || operation == "filesystem.copy_file" ||
+        operation == "filesystem.move_file" || operation == "filesystem.rename_file") {
         return "filesystem.write";
     }
     if (operation == "filesystem.delete_file") {

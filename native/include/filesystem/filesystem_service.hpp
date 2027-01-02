@@ -53,6 +53,8 @@ public:
         const nlohmann::json& args, const nlohmann::json& grant) const;
     [[nodiscard]] core::Result<nlohmann::json> create_file(
         const nlohmann::json& args, const nlohmann::json& grant) const;
+    [[nodiscard]] core::Result<nlohmann::json> create_directory(
+        const nlohmann::json& args, const nlohmann::json& grant) const;
     [[nodiscard]] core::Result<nlohmann::json> write_file(
         const nlohmann::json& args, const nlohmann::json& grant) const;
     [[nodiscard]] core::Result<nlohmann::json> copy_file(
