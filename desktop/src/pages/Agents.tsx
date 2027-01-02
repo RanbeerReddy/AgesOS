@@ -87,6 +87,8 @@ export function AgentsPage({
         native_copy_file: "ALLOW",
         native_delete_file: "ALLOW",
         native_system_monitor: "ALLOW",
+        native_pdf_read: "ALLOW",
+        native_pdf_edit: "ALLOW",
         native_run_command: "ALLOW",
       }),
     onSuccess: (res) => {

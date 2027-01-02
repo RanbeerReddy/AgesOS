@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -63,6 +64,25 @@ class NativeRunCommandArgs(BaseModel):
 
 class NativeSystemMonitorArgs(BaseModel):
     pass
+
+
+class NativePdfReadArgs(BaseModel):
+    path: str = Field(min_length=1)
+    max_pages: int = Field(default=20, gt=0, le=200)
+
+
+class NativePdfEditArgs(BaseModel):
+    path: str = Field(min_length=1)
+    action: Literal["add_text", "replace_text", "delete_pages", "extract_pages", "merge"]
+    output_path: str | None = None
+    page: int = Field(default=1, gt=0)
+    text: str = ""
+    search_text: str = ""
+    x: float = 72.0
+    y: float = 72.0
+    font_size: float = Field(default=12.0, gt=4.0, le=72.0)
+    pages: list[int] = Field(default_factory=list)
+    merge_paths: list[str] = Field(default_factory=list)
 
 
 def register_native_tools(
@@ -270,6 +290,116 @@ def register_native_tools(
         )
         return json.dumps(data)
 
+    async def _pdf_read(args: NativePdfReadArgs) -> str:
+        import fitz
+
+        parent = str(Path(args.path).parent)
+        capability_manager.issue_grant(
+            agent_id=0,
+            capabilities=[Capability.FILESYSTEM_READ],
+            allowed_paths=[parent],
+            ttl_seconds=60,
+            single_use=True,
+            approved=True,
+            reason="native_pdf_read",
+        )
+
+        def _extract() -> dict[str, Any]:
+            doc = fitz.open(args.path)
+            try:
+                pages_out = []
+                for idx in range(min(len(doc), args.max_pages)):
+                    pages_out.append({"page": idx + 1, "text": doc[idx].get_text()})
+                return {
+                    "path": args.path,
+                    "page_count": len(doc),
+                    "metadata": doc.metadata,
+                    "pages": pages_out,
+                }
+            finally:
+                doc.close()
+
+        result = await asyncio.to_thread(_extract)
+        return json.dumps(result)
+
+    async def _pdf_edit(args: NativePdfEditArgs) -> str:
+        import fitz
+
+        target_out = args.output_path or args.path
+        capability_manager.issue_grant(
+            agent_id=0,
+            capabilities=[Capability.FILESYSTEM_WRITE],
+            allowed_paths=[str(Path(args.path).parent), str(Path(target_out).parent)],
+            ttl_seconds=60,
+            single_use=True,
+            approved=True,
+            reason="native_pdf_edit",
+        )
+
+        def _apply() -> dict[str, Any]:
+            doc = fitz.open(args.path)
+            try:
+                if args.action == "add_text":
+                    if args.page < 1 or args.page > len(doc):
+                        raise ValueError(f"Page {args.page} out of range (1..{len(doc)})")
+                    page = doc[args.page - 1]
+                    page.insert_text((args.x, args.y), args.text, fontsize=args.font_size)
+                elif args.action == "replace_text":
+                    if not args.search_text:
+                        raise ValueError("search_text is required for replace_text")
+                    replaced_count = 0
+                    for p in doc:
+                        rects = p.search_for(args.search_text)
+                        for rect in rects:
+                            p.add_redact_annot(rect, text=args.text, fontsize=args.font_size)
+                            replaced_count += 1
+                        if rects:
+                            p.apply_redactions()
+                elif args.action == "delete_pages":
+                    for pnum in sorted(set(args.pages), reverse=True):
+                        if 1 <= pnum <= len(doc):
+                            doc.delete_page(pnum - 1)
+                elif args.action == "extract_pages":
+                    indices = [p - 1 for p in args.pages if 1 <= p <= len(doc)]
+                    if not indices:
+                        raise ValueError("No valid 1-based page numbers provided")
+                    doc.select(indices)
+                elif args.action == "merge":
+                    for mp in args.merge_paths:
+                        other = fitz.open(mp)
+                        try:
+                            doc.insert_pdf(other)
+                        finally:
+                            other.close()
+
+                # PyMuPDF cannot save non-incremental directly over the same open path
+                if Path(target_out).resolve() == Path(args.path).resolve():
+                    tmp_out = str(Path(target_out).with_suffix(".tmp.pdf"))
+                    doc.save(tmp_out)
+                    doc.close()
+                    Path(tmp_out).replace(target_out)
+                    reopened = fitz.open(target_out)
+                    final_pages = len(reopened)
+                    reopened.close()
+                else:
+                    doc.save(target_out)
+                    final_pages = len(doc)
+                return {
+                    "action": args.action,
+                    "source": args.path,
+                    "output_path": target_out,
+                    "page_count": final_pages,
+                    "saved": True,
+                }
+            finally:
+                try:
+                    doc.close()
+                except Exception:
+                    pass
+
+        result = await asyncio.to_thread(_apply)
+        return json.dumps(result)
+
     registry.register(
         ToolDefinition(
             name="native_search_files",
@@ -368,6 +498,26 @@ def register_native_tools(
             handler=_system_monitor,
             risk_level=RiskLevel.READ,
             effect_class=EffectClass.PURE,
+        )
+    )
+    registry.register(
+        ToolDefinition(
+            name="native_pdf_read",
+            description="Read text, page count, and metadata from a PDF file.",
+            args_schema=NativePdfReadArgs,
+            handler=_pdf_read,
+            risk_level=RiskLevel.READ,
+            effect_class=EffectClass.PURE,
+        )
+    )
+    registry.register(
+        ToolDefinition(
+            name="native_pdf_edit",
+            description="Edit a PDF file: add_text, replace_text, delete_pages, extract_pages, or merge.",
+            args_schema=NativePdfEditArgs,
+            handler=_pdf_edit,
+            risk_level=RiskLevel.WRITE,
+            effect_class=EffectClass.NON_IDEMPOTENT,
         )
     )
     return registry
