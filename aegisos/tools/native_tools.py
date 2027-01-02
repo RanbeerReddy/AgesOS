@@ -68,7 +68,8 @@ class NativeSystemMonitorArgs(BaseModel):
 
 class NativePdfReadArgs(BaseModel):
     path: str = Field(min_length=1)
-    max_pages: int = Field(default=20, gt=0, le=200)
+    max_pages: int = Field(default=5, gt=0, le=50)
+    max_chars: int = Field(default=6000, gt=200, le=12000)
 
 
 class NativePdfEditArgs(BaseModel):
@@ -308,12 +309,23 @@ def register_native_tools(
             doc = fitz.open(args.path)
             try:
                 pages_out = []
+                total_chars = 0
+                truncated = False
                 for idx in range(min(len(doc), args.max_pages)):
-                    pages_out.append({"page": idx + 1, "text": doc[idx].get_text()})
+                    text = doc[idx].get_text()
+                    remaining = args.max_chars - total_chars
+                    if remaining <= 0:
+                        truncated = True
+                        break
+                    if len(text) > remaining:
+                        text = text[:remaining] + "\n...[truncated]"
+                        truncated = True
+                    pages_out.append({"page": idx + 1, "text": text})
+                    total_chars += len(text)
                 return {
                     "path": args.path,
                     "page_count": len(doc),
-                    "metadata": doc.metadata,
+                    "truncated": truncated or len(doc) > args.max_pages,
                     "pages": pages_out,
                 }
             finally:
